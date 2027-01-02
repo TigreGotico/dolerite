@@ -45,14 +45,17 @@ Where Nemotron 3 rounds. Guide: [Nemotron 3](../models/nemotron-3.md). Method: t
 A drafted window's rows go through the same layers as plain decoding's. When rows are rejected, the kept rows are
 scanned again from the Mamba-2 states before the window (`nemotronh_drafted`). Two rows in one window take the decode products
 with two columns, whose sums are the same per column, and the experts the tier places where it likes, so drafted
-output equals plain output where the placement does; the three short prompts below gave the same greedy text.
+output equals plain output where the placement does. At commit 8c42f6e1a, whose decode attention ran in F32, a pack
+with an MTP block gave the same greedy text drafted and plain on the three short prompts below.
 
 A DFlash 2 window has up to 8 rows. With every expert on the card it gave the same greedy text as plain decoding after
 prompts of 201, 4,060, 15,190 and 30,697 tokens.
 
 ## Against the reference
 
-`basalt-bench --quality` has no reference stored for this model. Against an F32 forward of NVIDIA's NVFP4 checkpoint
+`basalt-bench --quality` has no reference stored for this model. The figures below are from commit 8c42f6e1a, whose
+decode windows computed the attention in F32: they are not figures of the shared chunked kernel. Neither the pack's
+model size nor the prompts' text is recorded. Against an F32 forward of NVIDIA's NVFP4 checkpoint
 itself (every weight decoded from the release's own format, the release's tokenizer), fed the engine's greedy picks, on
 the NVFP4 pack:
 
