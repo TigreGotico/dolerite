@@ -62,12 +62,7 @@
    {
     "file": "Ergo-IQ2_XXS-onecard GGUF",
     "type": "IQ2_XXS",
-    "speed": {
-     "write": 3.3,
-     "engine": "dolerite",
-     "hardware": "RTX 5090, 96 GB RAM"
-    },
-    "use": "You want to run this model on one card. It is very slow.",
+    "use": "You want to run this model on one card. It is very slow: about 3 tokens per second of writing in a development build.",
     "gb": 285
    },
    {
@@ -355,7 +350,7 @@
     "file": "Unsloth UD-IQ3_XXS GGUF",
     "type": "IQ3_XXS",
     "speed": {
-     "write": 7.9,
+     "write": 7.7,
      "read": 193,
      "engine": "dolerite",
      "hardware": "RTX 5090, 96 GB RAM"

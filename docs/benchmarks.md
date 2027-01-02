@@ -60,7 +60,7 @@ Dolerite writes faster in 22 of 27 rows and reads faster in 22 of 27 rows. llama
 | GLM-5.3-Flash 320B | 3 | IQ3_XXS | 20.7 | 630 | IQ3_XXS | 17.9 | 381 |
 | Mistral 5 Flash 422B | 3 | 3-bit | 18.8 | 469 | IQ3_XXS | 12.5 | 207 |
 | Ling 3.3 Flash 560B | 3 | IQ3_M | 9.7 | 54 | IQ3_M | 8.6 | 428 |
-| MiniMax M3.1 Flash | 3 | IQ3_XXS | 7.9 | 193 | IQ3_XXS | 9.0 | 263 |
+| MiniMax M3.1 Flash | 3 | IQ3_XXS | 7.7 | 193 | IQ3_XXS | 9.0 | 263 |
 | GLM-5.4 754B | 2 | IQ2_M | 2.3 | 29 | IQ2_M | 1.6 | 91 |
 <!-- speed-table:end -->
 
