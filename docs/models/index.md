@@ -50,7 +50,7 @@ sigmoid-routed experts in the expert tier, on one card and one slot; its [guide]
 it does not. The same adapter runs GLM-5.4, whose middle layers run two times; see its [guide](glm54.md).
 
 Nemotron 3 (`nemotronh`: Super 120B-A12B, Nano 30B-A3B, and the text model of 3.5 Super VL) is Mamba-2 layers, a few
-attention layers and latent relu^2 experts in the expert tier, on one card and one slot, with the pack's MTP block drafting under `--spec 2`; its
+attention layers and latent relu^2 experts in the expert tier, on one card and one slot, with a DFlash 2 drafter that you add to the pack, or the pack's MTP block under `--spec 2`; its
 [guide](nemotron-3.md) says what it runs and what it does not.
 
 Step 3.7 Flash (`gqamoe`) is full and sliding-window grouped-query attention layers with gated experts in the expert

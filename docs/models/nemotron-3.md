@@ -26,7 +26,7 @@ Super VL (its checkpoint's `language_model.` tensors; the vision encoder is not 
 
 | File | Experts (bits per weight) | Other weights | Size | Write, tokens/s | Read, tokens/s | Use it when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [Nemotron-Labs-Cascade-3-30B-A3B-NVFP4.basalt](https://huggingface.co/ojas-consulting/Nemotron-Labs-Cascade-3-30B-A3B-NVFP4-Basalt) | NVFP4 (4.5) | Q8_0 (8.5) | 20.0 GB | 288 | 5,379 | You want the one ready pack, made by ojas-consulting. Tool calls are unreliable (its maker). |
+| [Nemotron-Labs-Cascade-3-30B-A3B-NVFP4.basalt](https://huggingface.co/ojas-consulting/Nemotron-Labs-Cascade-3-30B-A3B-NVFP4-Basalt) | NVFP4 (4.5) | Q8_0 (8.5) | 20.0 GB | 346 | 16,745 | You want the one ready pack, made by ojas-consulting. Tool calls are unreliable (its maker). The speeds are with the DFlash 2 drafter, which you add to the pack. |
 | Nemotron 3 Super or Nano pack, [built from NVIDIA's release](#pack) | NVFP4 (4.5) | Q8_0 (8.5) / BF16 (16) | not recorded | not measured | not measured | You want another Nemotron 3 model. |
 | IQ4_XS GGUF | IQ4_XS (4.25) / IQ4_NL (4.5) | not recorded | not recorded | not measured | not measured | converts, not run |
 
@@ -44,12 +44,14 @@ expert on the card.
 
 After a long prompt, over 300 tokens of one essay:
 
+<!-- long-chat:begin -->
 | Prompt tokens | Dolerite | Dolerite, [DFlash 2 drafter](#drafter) | llama.cpp, Q8_0 with Q4_0 experts | llama.cpp, Q4_0 |
-| --- | --- | --- | --- | --- |
+| ---: | ---: | ---: | ---: | ---: |
 | 201 | 366 | 424 | 373 | 423 |
 | 4,060 | 359 | 392 | 363 | 409 |
 | 15,190 | 343 | 362 | 360 | 405 |
 | 30,697 | 322 | 364 | 351 | 392 |
+<!-- long-chat:end -->
 
 llama.cpp is commit 7635c1fd4 without a drafter. Its "Q8_0 with Q4_0 experts" file has the weight types of the Dolerite
 file; its Q4_0 file has fewer bits.
@@ -87,7 +89,8 @@ hidden 2,688, 128 experts top-6, no latent projection, so the experts read the 2
 
 Ready pack: [Cascade 3 30B-A3B, NVFP4](https://huggingface.co/ojas-consulting/Nemotron-Labs-Cascade-3-30B-A3B-NVFP4-Basalt), made by ojas-consulting, not by this fork. Its page reports
 unreliable tool calls and no quality comparison with the original model: read it before you give the model tools. The
-Nemotron Cascade 3 row of [Benchmarks](../benchmarks.md) was measured with this file.
+Nemotron Cascade 3 row of [Benchmarks](../benchmarks.md) was measured with this file and the
+[DFlash 2 drafter](#drafter).
 
 The first command above makes a pack from NVIDIA's NVFP4 checkpoint, or from a BF16 one.
 

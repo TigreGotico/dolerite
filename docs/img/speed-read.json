@@ -27,6 +27,11 @@
    "llama_cpp": 17102
   },
   {
+   "label": "Nemotron Cascade 3 30B, 4 bit",
+   "dolerite": 16745,
+   "llama_cpp": 21406
+  },
+  {
    "label": "Muse Glimmer 30B, 4 bit",
    "dolerite": 15872,
    "llama_cpp": 7408
@@ -62,11 +67,6 @@
    "llama_cpp": 6265
   },
   {
-   "label": "Nemotron Cascade 3 30B, 4 bit",
-   "dolerite": 5379,
-   "llama_cpp": 20383
-  },
-  {
    "label": "Hy4.1-flash, 3 bit",
    "dolerite": 4338,
    "llama_cpp": 1664
@@ -78,13 +78,13 @@
   },
   {
    "label": "Ornith 1.5 122B, 4 bit",
-   "dolerite": 3248,
+   "dolerite": 3534,
    "llama_cpp": 3692
   },
   {
    "label": "Step 3.7 Flash, 3 bit",
-   "dolerite": 3162,
-   "llama_cpp": 2852
+   "dolerite": 3228,
+   "llama_cpp": 2848
   },
   {
    "label": "ERNIE 5.5 Flash, 3 bit",
@@ -108,7 +108,7 @@
   },
   {
    "label": "Xing4.1 Flash 285B, 2 bit",
-   "dolerite": 658,
+   "dolerite": 1397,
    "llama_cpp": 855
   },
   {

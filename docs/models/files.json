@@ -512,12 +512,12 @@
     "rest": "Q8_0",
     "gb": 20.0,
     "speed": {
-     "write": 288.3,
-     "read": 5379,
+     "write": 346.4,
+     "read": 16745,
      "engine": "dolerite",
      "hardware": "RTX 5090, 96 GB RAM"
     },
-    "use": "You want the one ready pack, made by ojas-consulting. Tool calls are unreliable (its maker)."
+    "use": "You want the one ready pack, made by ojas-consulting. Tool calls are unreliable (its maker). The speeds are with the DFlash 2 drafter, which you add to the pack."
    },
    {
     "file": "Nemotron 3 Super or Nano pack, [built from NVIDIA's release](#pack)",
@@ -936,12 +936,12 @@
      "hardware": "RTX 5090, 96 GB RAM"
     },
     "speed": {
-     "write": 75.2,
-     "read": 3162,
+     "write": 84.6,
+     "read": 3228,
      "engine": "dolerite",
      "hardware": "RTX 5090, 96 GB RAM"
     },
-    "use": "We tested it on a 32 GB card with 96 GB of RAM. Text only, no drafter. You can also convert the GGUF yourself."
+    "use": "We tested it on a 32 GB card with 96 GB of RAM. The speeds are with `--vram-reserve-mib 1000`. Text only, no drafter. You can also convert the GGUF yourself."
    },
    {
     "file": "Other GGUF types",
@@ -1005,12 +1005,12 @@
     "type": "IQ2_XS",
     "rest": "Q8_0",
     "speed": {
-     "write": 26.0,
-     "read": 658,
+     "write": 32.7,
+     "read": 1397,
      "engine": "dolerite",
      "hardware": "RTX 5090, 96 GB RAM"
     },
-    "use": "Our own 2-bit quantization, not published. We ran it. In our patched llama.cpp it scored 68 out of 100 on 160 of our questions, and 36 answers were cut off: a low score.",
+    "use": "Our own 2-bit quantization, not published. We ran it, and the speeds are with `--vram-reserve-mib 400`. In our patched llama.cpp it scored 68 out of 100 on 160 of our questions, and 36 answers were cut off: a low score.",
     "gb": 87.8
    },
    {
@@ -1055,7 +1055,7 @@
     "gb": 255.2,
     "speed": {
      "write": 9.7,
-     "read": 190,
+     "read": 54,
      "engine": "dolerite",
      "hardware": "RTX 5090, 96 GB RAM"
     },

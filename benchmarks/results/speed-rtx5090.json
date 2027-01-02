@@ -162,15 +162,16 @@
    "model": "Nemotron Cascade 3 30B",
    "bits": 4,
    "dolerite": {
-    "file": "NVFP4",
-    "write": 288.3,
-    "read": 5379
+    "file": "NVFP4 + DFlash 2",
+    "write": 346.4,
+    "read": 16745
    },
    "llama_cpp": {
     "file": "Q4_0",
-    "write": 419.7,
-    "read": 20383
-   }
+    "write": 421.1,
+    "read": 21406
+   },
+   "note": "the Dolerite value is from a build without the faster decode of Nemotron, thus it is probably a little low."
   },
   {
    "model": "Dory 2.0 4B, 4 loops",
@@ -219,13 +220,18 @@
    "bits": 3,
    "dolerite": {
     "file": "IQ3_XXS",
-    "write": 75.2,
-    "read": 3162
+    "write": 84.6,
+    "read": 3228,
+    "flags": "--vram-reserve-mib 1000",
+    "default": {
+     "write": 79.6,
+     "read": 3142
+    }
    },
    "llama_cpp": {
     "file": "IQ3_XXS",
-    "write": 82.3,
-    "read": 2852
+    "write": 81.9,
+    "read": 2848
    }
   },
   {
@@ -247,8 +253,8 @@
    "bits": 4,
    "dolerite": {
     "file": "NVFP4",
-    "write": 55.3,
-    "read": 3248
+    "write": 57.5,
+    "read": 3534
    },
    "llama_cpp": {
     "file": "IQ4_XS",
@@ -303,8 +309,13 @@
    "bits": 2,
    "dolerite": {
     "file": "IQ2_XS",
-    "write": 26.0,
-    "read": 658
+    "write": 32.7,
+    "read": 1397,
+    "flags": "--vram-reserve-mib 400",
+    "default": {
+     "write": 31.8,
+     "read": 1402
+    }
    },
    "llama_cpp": {
     "file": "2-bit",

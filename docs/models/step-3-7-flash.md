@@ -24,7 +24,7 @@ Architecture id `gqamoe`, file architecture `step35`. What it supports next to t
 
 | File | Experts (bits per weight) | Size | Card memory | Write, tokens/s | Read, tokens/s | Use it when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [Step-3.7-Flash-UD-IQ3_XXS.basalt](https://huggingface.co/Dolerite-Models/Step-3.7-Flash-UD-IQ3_XXS-Basalt) | IQ3_XXS (3.06) | 73.8 GB | 28,787 MiB | 75 | 3,162 | We tested it on a 32 GB card with 96 GB of RAM. Text only, no drafter. You can also convert the GGUF yourself. |
+| [Step-3.7-Flash-UD-IQ3_XXS.basalt](https://huggingface.co/Dolerite-Models/Step-3.7-Flash-UD-IQ3_XXS-Basalt) | IQ3_XXS (3.06) | 73.8 GB | 28,787 MiB | 85 | 3,228 | We tested it on a 32 GB card with 96 GB of RAM. The speeds are with `--vram-reserve-mib 1000`. Text only, no drafter. You can also convert the GGUF yourself. |
 | Other GGUF types | gate and up: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q2_0, Q2_K, Q3_K, Q4_K, Q5_0, Q5_K, Q6_K, Q8_0, MXFP4, NVFP4, MXFP8; down: these, IQ4_NL and Q5_1 | not recorded | not measured | not measured | not measured | The engine has expert kernels for these types, but not for every pair of them. This table has no measurement for the others. |
 
 Measured by us on an RTX 5090 with 96 GB of RAM, in Dolerite (or in Basalt, which it is forked from) unless the cell names another engine. Write and read speeds are for one request. Card memory is at a context of 32K.
@@ -68,7 +68,9 @@ of 8 tokens).
 - The session keeps no checkpoints. A request that goes back further than 512 positions reads its prompt from the
   start.
 - No drafter.
-- The default `--vram-reserve-mib` is 3 GiB.
+- The default `--vram-reserve-mib` is 3 GiB. A smaller value leaves more card memory for experts. On an RTX 5090 with
+  96 GB of RAM, `--vram-reserve-mib 1000` wrote 84.6 tokens per second and read 3,228, against 79.6 and 3,142 with the
+  default. A value that is too small can end in an out-of-memory error.
 
 The engine copies each expert miss that it can to the card ([`--bus-share 1`](../configuration/index.md#expert-cache-and-memory)).
 Give `--bus-share auto` to learn the split with the CPU while the engine runs. A Step 3.5 Flash pack has the same layers

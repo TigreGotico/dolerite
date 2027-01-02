@@ -1,0 +1,102 @@
+{
+ "hardware": "RTX 5090 (600 W), 96 GB RAM",
+ "unit": "output tokens per second",
+ "nemotron": {
+  "model": "Nemotron Cascade 3 30B",
+  "method": "Greedy, 300 tokens of one essay. llama.cpp is commit 7635c1fd4 without a drafter.",
+  "prompt_tokens": [
+   201,
+   4060,
+   15190,
+   30697
+  ],
+  "series": [
+   {
+    "label": "Dolerite",
+    "write": [
+     366,
+     359,
+     343,
+     322
+    ]
+   },
+   {
+    "label": "Dolerite, DFlash 2 drafter",
+    "write": [
+     424,
+     392,
+     362,
+     364
+    ]
+   },
+   {
+    "label": "llama.cpp, Q8_0 with Q4_0 experts",
+    "write": [
+     373,
+     363,
+     360,
+     351
+    ]
+   },
+   {
+    "label": "llama.cpp, Q4_0",
+    "write": [
+     423,
+     409,
+     405,
+     392
+    ]
+   }
+  ]
+ },
+ "others": {
+  "method": "Dolerite only. Temperature 0.6, 600 tokens, second run, each model with its usual drafter.",
+  "series": [
+   {
+    "label": "Qwen4-35B",
+    "prompt_tokens": [
+     41,
+     3703,
+     13401,
+     27793
+    ],
+    "write": [
+     582.8,
+     504.7,
+     526.4,
+     487.5
+    ]
+   },
+   {
+    "label": "Mistral 5 Nano 95B",
+    "prompt_tokens": [
+     31,
+     3582,
+     13205,
+     27145
+    ],
+    "write": [
+     356.8,
+     355.3,
+     379.0,
+     351.5
+    ]
+   },
+   {
+    "label": "Muse Glimmer 30B",
+    "prompt_tokens": [
+     169,
+     3681,
+     13128,
+     26891
+    ],
+    "write": [
+     227.2,
+     208.7,
+     198.3,
+     189.6
+    ]
+   }
+  ]
+ }
+}

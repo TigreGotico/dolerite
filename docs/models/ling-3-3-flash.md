@@ -28,7 +28,7 @@ Architecture id `glm5next`, file architecture `bailingmoe3`. It runs on the engi
 | [Q5_K_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 5-bit mix | 406.0 GB | not measured | not measured | 0.041 | The closest to the original. Not run by us. Top-1 94.2% (its maker). |
 | [Q4_K_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 4-bit mix | 336.9 GB | not measured | not measured | 0.056 | A little less close, in less space. Not run by us. Top-1 93.1% (its maker). |
 | [Q3_K_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 3-bit mix | 277.7 GB | not measured | not measured | 0.095 | A step above IQ3_M. Not run by us. Top-1 90.8% (its maker). |
-| [IQ3_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 3-bit mix | 255.2 GB | 10 | 190 | 0.125 | You convert it yourself. We ran it. Its next word matches the original 89.5% of the time (its maker). |
+| [IQ3_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 3-bit mix | 255.2 GB | 10 | 54 | 0.125 | You convert it yourself. We ran it. Its next word matches the original 89.5% of the time (its maker). |
 | [IQ2_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 2-bit mix | 194.4 GB | not measured | not measured | 0.211 | You want to read less from the SSD. Not run by us. Top-1 85.7% (its maker). |
 | [IQ2_S GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 2-bit mix | 171.0 GB | not measured | not measured | 0.264 | Smaller again. Not run by us. Top-1 84.1% (its maker). |
 | [IQ1_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | below 2 bits | 139.1 GB | not measured | not measured | 0.425 | The smallest. Test your own task. Not run by us. Top-1 78.8% (its maker). |
@@ -87,7 +87,7 @@ on by default; `enable_thinking` false turns it off, and there are no reasoning 
 - One conversation slot.
 - One card. `--gpu-mode peer` accepts a second card, and Ling is not run on two cards.
 - No drafter: `--spec 2` or more is turned off with a warning.
-- With a 3-bit pack on an RTX 5090 with 96 GB of RAM, the engine writes 10 tokens per second and reads 190. Quality is
+- With a 3-bit pack on an RTX 5090 with 96 GB of RAM, the engine writes 10 tokens per second and reads 54. Quality is
   not measured on the release weights: the engine is compared with a numpy forward of the authors' modeling file on a
   tiny random pack.
 

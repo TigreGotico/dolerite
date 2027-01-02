@@ -16,13 +16,14 @@ RAM. A dense model must fit in the memory of the GPU or GPUs. The server speaks 
 
 Dolerite is TigreGotico's fork of [Basalt](https://github.com/jesdga95/basalt) by Jesus Gulfo
 ([@jesdga95](https://github.com/jesdga95)) and the
-[Basalt contributors](https://github.com/jesdga95/basalt/graphs/contributors). It runs [more models](docs/fork.md).
+[Basalt contributors](https://github.com/jesdga95/basalt/graphs/contributors). It runs [more models](docs/fork.md),
+and has [speed work](docs/fork.md#what-dolerite-adds) for some of them.
 Basalt's authors do not support this fork. Report a problem in
 [this repository's issues](https://github.com/TigreGotico/dolerite/issues).
 
 The program, its commands, the `.basalt` file format and its extension keep Basalt's names.
 
-![Write speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 21 of 27 cases, llama.cpp in 6.](docs/img/speed-write.png)
+![Write speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 22 of 27 cases, llama.cpp in 5.](docs/img/speed-write.png)
 
 Some rows compare different file types, and some models are Basalt's, measured with Basalt or Dolerite.
 [Benchmarks](docs/benchmarks.md) gives each file, the method, the read speed and each number.
@@ -124,7 +125,7 @@ The full [quickstart](docs/quickstart.md) covers the installation check, PowerSh
 | [Amazon Ergo](docs/models/ergo.md) | 1M | none | no | [convert from a GGUF](docs/models/ergo.md#pack) | none |
 | [Step 5 Preview](docs/models/step-5-preview.md) | 262K | none | no | [convert from a GGUF](docs/models/step-5-preview.md#pack) | none |
 | [MiniMax M3.1 Flash](docs/models/minimax-m3-1-flash.md) | 1M | none | no | [convert from a GGUF](docs/models/minimax-m3-1-flash.md#pack) | none |
-| [Nemotron 3](docs/models/nemotron-3.md) | 262K | MTP, off by default | no | [community pack of Cascade 3, or convert from NVIDIA's checkpoint](docs/models/nemotron-3.md#pack) | [precision](docs/precision/nemotron-3.md) |
+| [Nemotron 3](docs/models/nemotron-3.md) | 262K | DFlash 2 that you [add to the pack](docs/models/nemotron-3.md#drafter); MTP, off by default | no | [community pack of Cascade 3, or convert from NVIDIA's checkpoint](docs/models/nemotron-3.md#pack) | [precision](docs/precision/nemotron-3.md) |
 | [Xing4.1 Flash](docs/models/xing41.md) | 1M | none | no | [convert from a GGUF](docs/models/xing41.md#pack) | none |
 | [GLM-5.4](docs/models/glm54.md) | 1M | none | no | [convert from a GGUF](docs/models/glm54.md#pack) | none |
 | [GLM-5.3-Flash](docs/models/glm-5-3-flash.md) | the pack's own | next-n, off by default | no | [convert from Unsloth's GGUFs](docs/models/glm-5-3-flash.md#pack) | [precision](docs/models/glm-5-3-flash.md#against-the-bf16-reference) |

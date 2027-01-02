@@ -47,6 +47,11 @@
    "llama_cpp": 203.4
   },
   {
+   "label": "Nemotron Cascade 3 30B, 4 bit",
+   "dolerite": 346.4,
+   "llama_cpp": 421.1
+  },
+  {
    "label": "Dory 2.0 4B, 2 loops, 4 bit",
    "dolerite": 312.3,
    "llama_cpp": 168.5
@@ -55,11 +60,6 @@
    "label": "Qwen3.8 Flash-Next 125B, 3 bit",
    "dolerite": 309.0,
    "llama_cpp": 159.1
-  },
-  {
-   "label": "Nemotron Cascade 3 30B, 4 bit",
-   "dolerite": 288.3,
-   "llama_cpp": 419.7
   },
   {
    "label": "Dory 2.0 4B, 4 loops, 4 bit",
@@ -78,8 +78,8 @@
   },
   {
    "label": "Step 3.7 Flash, 3 bit",
-   "dolerite": 75.2,
-   "llama_cpp": 82.3
+   "dolerite": 84.6,
+   "llama_cpp": 81.9
   },
   {
    "label": "ERNIE 5.5 Flash, 3 bit",
@@ -88,7 +88,7 @@
   },
   {
    "label": "Ornith 1.5 122B, 4 bit",
-   "dolerite": 55.3,
+   "dolerite": 57.5,
    "llama_cpp": 71.9
   },
   {
@@ -108,7 +108,7 @@
   },
   {
    "label": "Xing4.1 Flash 285B, 2 bit",
-   "dolerite": 26.0,
+   "dolerite": 32.7,
    "llama_cpp": 34.3
   },
   {
