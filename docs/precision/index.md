@@ -34,6 +34,7 @@ Each model has one page for what it computes in and what each rounding costs. Th
   the pack beside both ([parity](../models/glm-5-3-flash.md#parity), [against the BF16
   reference](../models/glm-5-3-flash.md#against-the-bf16-reference)).
 - [Nemotron 3](nemotron-3.md): the packs' per-part formats and the stages' roundings.
+- [Xing4.1 Flash and GLM-5.4](xing41.md): the attention and indexer precision, and the kernel errors.
 - [How quality is measured](quality.md): the suite in brief, the lossy routing flags, greedy identity and wikitext KLD
   (its BF16 bases and reproduction commands).
 - [Quality suite](quality-suite.md): the quality measure. A stored BF16 reference on chat conversations, scored by KLD, top-1

@@ -93,6 +93,66 @@ idx_score_kernel(const float* __restrict__ iq, const float* __restrict__ w, cons
     }
 }
 
+// 64 heads of 128: a matrix product with the reductions inside a thread. One block per (token, run of tiles of kTile
+// pools); the token's query stays in shared memory. A thread holds the dots of 4 heads with 2 pools (so a warp's smem
+// reads are broadcasts of two head groups) and reads its keys from global memory through L1. Each pool's 64 head dots
+// then meet in shared memory and one lane adds them, h ascending.
+constexpr int kTile = 32;                  // pools a tile
+constexpr int kGemmThreads = 256;          // 16 groups of 4 heads x 16 pairs of pools
+constexpr int kGemmHeads = 64;
+constexpr int kAccLd = kGemmHeads + 1;
+
+__global__ void __launch_bounds__(kGemmThreads)
+idx_score64_kernel(const float* __restrict__ iq, const float* __restrict__ w, const float* __restrict__ pooled,
+                   const int32_t* __restrict__ pos, float* __restrict__ scores, int n_pool, int pool, float w_scale) {
+    __shared__ float4 q[kGemmHeads][32];
+    __shared__ float ww[kGemmHeads];
+    __shared__ float acc[kTile][kAccLd];
+    const int t = blockIdx.x, tid = threadIdx.x;
+    const float4* qg = reinterpret_cast<const float4*>(iq) + (size_t) t * kGemmHeads * 32;
+    for (int i = tid; i < kGemmHeads * 32; i += kGemmThreads) (&q[0][0])[i] = qg[i];
+    if (tid < kGemmHeads) ww[tid] = w[(size_t) t * kGemmHeads + tid] * w_scale;
+
+    const int nv = (int) ((pos[t] + 1) / pool);  // pools a token at pos[t] can see
+    float* out = scores + (size_t) t * n_pool;
+    const int pair = tid & 15, h0 = (tid >> 4) * 4;
+
+    for (int p0 = blockIdx.y * kTile; p0 < n_pool; p0 += gridDim.y * kTile) {
+        __syncthreads();
+        if (p0 < nv) {
+            const int p = p0 + 2 * pair;
+            const float4* k0 = reinterpret_cast<const float4*>(pooled) + (size_t) min(p, n_pool - 1) * 32;
+            const float4* k1 = reinterpret_cast<const float4*>(pooled) + (size_t) min(p + 1, n_pool - 1) * 32;
+            float v[4][2] = {};
+#pragma unroll
+            for (int d = 0; d < 32; ++d) {
+                const float4 a = k0[d], b = k1[d];
+#pragma unroll
+                for (int i = 0; i < 4; ++i) {
+                    const float4 x = q[h0 + i][d];
+                    v[i][0] = fmaf(x.x, a.x, fmaf(x.y, a.y, fmaf(x.z, a.z, fmaf(x.w, a.w, v[i][0]))));
+                    v[i][1] = fmaf(x.x, b.x, fmaf(x.y, b.y, fmaf(x.z, b.z, fmaf(x.w, b.w, v[i][1]))));
+                }
+            }
+#pragma unroll
+            for (int i = 0; i < 4; ++i) {
+                acc[2 * pair][h0 + i] = v[i][0];
+                acc[2 * pair + 1][h0 + i] = v[i][1];
+            }
+        }
+        __syncthreads();
+        if (tid < kTile && p0 + tid < n_pool) {
+            float sum = -INFINITY;
+            if (p0 + tid < nv) {
+                sum = 0.f;
+#pragma unroll
+                for (int h = 0; h < kGemmHeads; ++h) sum += fmaxf(acc[tid][h], 0.f) * ww[h];
+            }
+            out[p0 + tid] = sum;
+        }
+    }
+}
+
 }  // namespace
 
 void idx_score(const float* iq, const float* w, const float* pooled, const int32_t* pos, float* scores, int n_tokens,
@@ -101,11 +161,17 @@ void idx_score(const float* iq, const float* w, const float* pooled, const int32
     // A block fills its token's query once and then scores pools a warp at a time, so a window's blocks each take a run
     // of pools: about kBlocks over the window keep the card full without refilling the query for every four pools.
     constexpr int kBlocks = 2048;
-    const int row_groups = (n_pool + kWarps - 1) / kWarps;
+    const bool wide = head_dim == 128 && n_head == kGemmHeads;
+    const int per_block = wide ? kTile : kWarps;
+    const int row_groups = (n_pool + per_block - 1) / per_block;
     const int want = (kBlocks + n_tokens - 1) / n_tokens;
     const int gy = row_groups < want ? row_groups : want < 65535 ? want : 65535;
     const size_t smem = (size_t) (n_head * head_dim + n_head + kWarps * 32) * sizeof(float);
     const dim3 grid(n_tokens, gy);
+    if (wide) {
+        idx_score64_kernel<<<grid, kGemmThreads, 0, stream>>>(iq, w, pooled, pos, scores, n_pool, pool, w_scale);
+        return;
+    }
     idx_score_kernel<<<grid, kThreads, smem, stream>>>(iq, w, pooled, pos, scores, n_pool, n_head, head_dim, pool,
                                                        w_scale);
 }

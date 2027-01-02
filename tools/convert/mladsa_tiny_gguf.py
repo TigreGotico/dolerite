@@ -82,7 +82,7 @@ class Quantizer:
 
 
 def build(out, weights="F32", experts="Q8_0", ggml_lib=None, seed=7, template=None, arch="deepseek32",
-          penalty_repeat=None) -> Path:
+          penalty_repeat=None, expert_outputs=True) -> Path:
     rng = np.random.default_rng(seed)
     quant = Quantizer(ggml_lib)
     g = GGUFWriter()
@@ -198,7 +198,9 @@ def build(out, weights="F32", experts="Q8_0", ggml_lib=None, seed=7, template=No
             gu, down = MIXED_EXPERTS[(l - LEAD) % len(MIXED_EXPERTS)] if experts == "mixed" else (experts, experts)
             matrix(b + "ffn_gate_exps.weight", E, FF_EXP, type_name=gu, n_stack=N_EXPERT)
             matrix(b + "ffn_up_exps.weight", E, FF_EXP, type_name=gu, n_stack=N_EXPERT)
-            matrix(b + "ffn_down_exps.weight", FF_EXP, E, type_name=down, n_stack=N_EXPERT)
+            # zero outputs take the experts' activation rounding out of a comparison of two paths
+            matrix(b + "ffn_down_exps.weight", FF_EXP, E, type_name=down, n_stack=N_EXPERT,
+                   scale=None if expert_outputs else 1e-30)
     return Path(g.write(Path(out)))
 
 

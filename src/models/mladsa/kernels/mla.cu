@@ -1,8 +1,12 @@
-// src/models/mladsa/kernels/mla.cu - see mla.hpp. The attention's chunked scoring, softmax, weighted sum and merge are the
-// shared basalt/kernels/mqa_chunk.cuh stage, with 64 rope dims behind the latent and fp16 rows.
+// src/models/mladsa/kernels/mla.cu - see mla.hpp. A window's attention is the shared basalt/kernels/mqa_chunk.cuh
+// stage (a block per chunk of cells, then a merge), with 64 rope dims behind the latent and fp16 rows. A prompt's is on
+// the fp16 tensor cores, one block per (token, 32 heads) over all of the token's cells with a running softmax, so no
+// partial sums go through device memory (the m16n8k16 fragment layout is hy4flash's attend_mma).
 #include "models/mladsa/kernels/mla.hpp"
 
+#include "basalt/kernels/mma_f16.cuh"
 #include "basalt/kernels/mqa_chunk.cuh"
+#include "basalt/throw.hpp"
 
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
@@ -172,6 +176,164 @@ __global__ void __launch_bounds__(kLatent / 2) merge_kernel(const float* __restr
     reinterpret_cast<float2*>(out + head * kLatent)[threadIdx.x] = v[0];
 }
 
+constexpr int kMmaGroups = 2;               // groups of 16 heads a block
+constexpr int kMmaHeads = 16 * kMmaGroups;
+constexpr int kMmaThreads = 256 * kMmaGroups;
+constexpr int kMmaCells = 32;               // cells a tile
+constexpr int kLd = kRowValues + 8;         // a row of shared memory in fp16, padded for ldmatrix
+constexpr int kPLd = kMmaCells + 8;
+constexpr size_t kMmaSmem = (size_t) (kMmaHeads * kLd + kMmaCells * kLd + kMmaHeads * kPLd) * sizeof(uint16_t) +
+                            (size_t) (2 * kMmaHeads * kMmaCells + 2 * kMmaHeads) * sizeof(float);
+
+// One block per (32 heads, token). A tile of cells goes through shared memory once and serves as the keys and, its first
+// kLatent dims, as the values. Eight warps a group of heads: the scores' two halves of the row by four runs of eight
+// cells, then each warp keeps kLatent / 8 values of the group's output.
+__global__ void __launch_bounds__(kMmaThreads, 1) attend_mma_kernel(const float* __restrict__ q, const uint16_t* __restrict__ cache,
+                                                                    const int32_t* __restrict__ ids, float scale, int H, int n_sel,
+                                                                    float* __restrict__ out) {
+    using kernels::mma_f16::f32_to_h_clamped;
+    using kernels::mma_f16::ldsm4;
+    using kernels::mma_f16::ldsm4t;
+    using kernels::mma_f16::mma16816h;
+    extern __shared__ __align__(16) unsigned char smraw[];
+    uint16_t* qh = reinterpret_cast<uint16_t*>(smraw);
+    uint16_t* ks = qh + kMmaHeads * kLd;
+    uint16_t* ph = ks + kMmaCells * kLd;
+    float* sp = reinterpret_cast<float*>(ph + kMmaHeads * kPLd);   // [2][heads][cells]
+    float* alpha_s = sp + 2 * kMmaHeads * kMmaCells;
+    float* inv_s = alpha_s + kMmaHeads;
+
+    const int tid = threadIdx.x, w = tid >> 5, lane = tid & 31;
+    const int h0 = blockIdx.x * kMmaHeads, t = blockIdx.y;
+    const int32_t* row_ids = ids + (size_t) t * n_sel;
+
+    // the queries, scaled, as fp16; heads past H are zeros and write nothing
+    for (int i = tid; i < kMmaHeads * (kRowValues / 4); i += kMmaThreads) {
+        const int h = i / (kRowValues / 4), e4 = i - h * (kRowValues / 4);
+        float4 v = make_float4(0.f, 0.f, 0.f, 0.f);
+        if (h0 + h < H) v = reinterpret_cast<const float4*>(q + ((size_t) t * H + h0 + h) * kRowValues)[e4];
+        const __half2 a = __halves2half2(f32_to_h_clamped(v.x * scale), f32_to_h_clamped(v.y * scale));
+        const __half2 b = __halves2half2(f32_to_h_clamped(v.z * scale), f32_to_h_clamped(v.w * scale));
+        *reinterpret_cast<uint2*>(qh + h * kLd + e4 * 4) =
+            make_uint2(*reinterpret_cast<const uint32_t*>(&a), *reinterpret_cast<const uint32_t*>(&b));
+    }
+
+    const int id = lane >> 3, r8 = lane & 7, rg = w % kMmaGroups, dq = w / kMmaGroups;
+    const int kh = (w / kMmaGroups) & 1, cp = w / (2 * kMmaGroups);
+    // a warp keeps the softmax of two heads
+    float m[2] = {-FLT_MAX, -FLT_MAX}, l[2] = {0.f, 0.f};
+    float acc[8][4];
+#pragma unroll
+    for (int j = 0; j < 8; ++j) acc[j][0] = acc[j][1] = acc[j][2] = acc[j][3] = 0.f;
+
+    // a lane's 16-byte pieces of one cell: kParts of the latent and, on the first lanes, one of the rope dims
+    constexpr int kLanes = 8 * kMmaGroups, kParts = (kLatent / 8) / kLanes;
+    const int c_load = tid / kLanes, part = tid % kLanes;
+    uint4 pre[kParts], pre_rope;
+    int pre_cell = -1;
+    auto fetch = [&](int j0) {
+        const int j = j0 + c_load;
+        pre_cell = j < n_sel ? row_ids[j] : -1;
+        const uint4* row = reinterpret_cast<const uint4*>(cache + (size_t) (pre_cell < 0 ? 0 : pre_cell) * kRowValues);
+#pragma unroll
+        for (int i = 0; i < kParts; ++i) pre[i] = pre_cell >= 0 ? row[i * kLanes + part] : make_uint4(0, 0, 0, 0);
+        pre_rope = pre_cell >= 0 && part < kRope / 8 ? row[kLatent / 8 + part] : make_uint4(0, 0, 0, 0);
+    };
+
+    fetch(0);
+    for (int j0 = 0; j0 < n_sel; j0 += kMmaCells) {
+        // bit i: cell i of the tile is one of the token's
+        const uint32_t valid = __ballot_sync(0xffffffffu, j0 + lane < n_sel && row_ids[min(j0 + lane, n_sel - 1)] >= 0);
+        __syncthreads();
+#pragma unroll
+        for (int i = 0; i < kParts; ++i) *reinterpret_cast<uint4*>(ks + c_load * kLd + (i * kLanes + part) * 8) = pre[i];
+        if (part < kRope / 8) *reinterpret_cast<uint4*>(ks + c_load * kLd + kLatent + part * 8) = pre_rope;
+        __syncthreads();
+        if (j0 + kMmaCells < n_sel) fetch(j0 + kMmaCells);
+
+        {   // S = Q K^T, half of the row a warp
+            float c[4] = {0.f, 0.f, 0.f, 0.f};
+            constexpr int kSteps = kRowValues / 2 / 32;
+#pragma unroll
+            for (int kk = 0; kk < kSteps; ++kk) {
+                const int kb = (kh * kSteps + kk) * 32;
+                uint32_t b[4], ah0[4], ah1[4];
+                ldsm4(b, ks + (cp * 8 + r8) * kLd + kb + id * 8);
+                ldsm4(ah0, qh + (rg * 16 + (id & 1) * 8 + r8) * kLd + kb + (id >> 1) * 8);
+                ldsm4(ah1, qh + (rg * 16 + (id & 1) * 8 + r8) * kLd + kb + 16 + (id >> 1) * 8);
+                mma16816h(c, ah0, b[0], b[1]);
+                mma16816h(c, ah1, b[2], b[3]);
+            }
+            const int row = rg * 16 + (lane >> 2), col = cp * 8 + (lane & 3) * 2;
+            float* s = sp + kh * kMmaHeads * kMmaCells;
+            s[row * kMmaCells + col] = c[0];
+            s[row * kMmaCells + col + 1] = c[1];
+            s[(row + 8) * kMmaCells + col] = c[2];
+            s[(row + 8) * kMmaCells + col + 1] = c[3];
+        }
+        __syncthreads();
+
+#pragma unroll
+        for (int hh = 0; hh < 2; ++hh) {
+            const int h = w * 2 + hh;
+            const bool on = (valid >> lane) & 1;
+            const float sc = on ? sp[h * kMmaCells + lane] + sp[(kMmaHeads + h) * kMmaCells + lane] : -INFINITY;
+            float mx = sc;
+#pragma unroll
+            for (int o = 16; o; o >>= 1) mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, o));
+            const float nm = fmaxf(m[hh], mx);
+            const float alpha = expf(m[hh] - nm);
+            const float p = on ? expf(sc - nm) : 0.f;
+            float sum = p;
+#pragma unroll
+            for (int o = 16; o; o >>= 1) sum += __shfl_xor_sync(0xffffffffu, sum, o);
+            l[hh] = l[hh] * alpha + sum;
+            m[hh] = nm;
+            ph[h * kPLd + lane] = __half_as_ushort(__float2half_rn(p));
+            if (lane == 0) {
+                alpha_s[h] = alpha;
+                inv_s[h] = 1.f / l[hh];
+            }
+        }
+        __syncthreads();
+
+        {   // O = O alpha + P V
+            const float a0 = alpha_s[rg * 16 + (lane >> 2)], a1 = alpha_s[rg * 16 + (lane >> 2) + 8];
+#pragma unroll
+            for (int j = 0; j < 8; ++j) {
+                acc[j][0] *= a0;
+                acc[j][1] *= a0;
+                acc[j][2] *= a1;
+                acc[j][3] *= a1;
+            }
+#pragma unroll
+            for (int s2 = 0; s2 < kMmaCells / 16; ++s2) {
+                uint32_t ah[4];
+                ldsm4(ah, ph + (rg * 16 + (id & 1) * 8 + r8) * kPLd + s2 * 16 + (id >> 1) * 8);
+#pragma unroll
+                for (int jj = 0; jj < 4; ++jj) {
+                    uint32_t b[4];
+                    ldsm4t(b, ks + (s2 * 16 + (id & 1) * 8 + r8) * kLd + dq * (kLatent / 8) + jj * 16 + (id >> 1) * 8);
+                    mma16816h(acc[2 * jj], ah, b[0], b[1]);
+                    mma16816h(acc[2 * jj + 1], ah, b[2], b[3]);
+                }
+            }
+        }
+    }
+    __syncthreads();
+    const int row = rg * 16 + (lane >> 2);
+#pragma unroll
+    for (int half = 0; half < 2; ++half) {
+        const int h = row + 8 * half;
+        if (h0 + h >= H) continue;
+        float* o = out + ((size_t) t * H + h0 + h) * kLatent + dq * (kLatent / 8) + (lane & 3) * 2;
+        const float inv = inv_s[h];
+#pragma unroll
+        for (int j = 0; j < 8; ++j)
+            *reinterpret_cast<float2*>(o + j * 8) = make_float2(acc[j][2 * half] * inv, acc[j][2 * half + 1] * inv);
+    }
+}
+
 // One block per row.
 __global__ void __launch_bounds__(kIndexerDim) indexer_rows_kernel(float* __restrict__ x, const float* __restrict__ w,
                                                                    const float* __restrict__ b, float eps, const Rope rope,
@@ -331,6 +493,19 @@ void attend(const float* q, const uint16_t* cache, const int32_t* ids, float* ou
         partial_kernel<8><<<dim3((unsigned) n_chunks, (unsigned) (H / 8), (unsigned) T), mqa::kThreads, 0, stream>>>(
             q, cache, ids, scale, H, n_sel, n_chunks, work, ml);
     merge_kernel<<<dim3((unsigned) H, (unsigned) T), kLatent / 2, 0, stream>>>(work, ml, n_chunks, H, out);
+}
+
+bool attend_prompt_ready() {
+    static kernels::mma_f16::MmaSmemCache smem;
+    return kernels::mma_f16::mma_smem_ready(smem, attend_mma_kernel, kMmaSmem);
+}
+
+void attend_prompt(const float* q, const uint16_t* cache, const int32_t* ids, float* out, float scale, int T, int H, int n_sel,
+                   cudaStream_t stream) {
+    if (!attend_prompt_ready())
+        throw_runtime("mladsa: the card refuses the prompt attention's shared memory");
+    attend_mma_kernel<<<dim3((unsigned) ((H + kMmaHeads - 1) / kMmaHeads), (unsigned) T), kMmaThreads, kMmaSmem, stream>>>(
+        q, cache, ids, scale, H, n_sel, out);
 }
 
 void indexer_rows(float* x, const float* w, const float* b, float eps, const Rope& rope, int64_t pos0, int T, int rows_per_token,

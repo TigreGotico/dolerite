@@ -16,6 +16,10 @@ Homes plan_homes(int n_expert, int main_slots, int peer_slots, int ram_slots, in
     return h;
 }
 
+int copies_once_cap(int n_expert, int peer_slots, int ram_cap) {
+    return ram_cap >= n_expert - std::min(peer_slots, n_expert) ? -1 : ram_cap;
+}
+
 uint64_t scale_share(uint64_t total, uint64_t part, uint64_t whole) {
     if (total == 0 || part == 0 || whole == 0) return 0;
     if (part >= whole) return total;

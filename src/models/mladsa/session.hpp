@@ -41,7 +41,8 @@ struct Visit {
 /// The widest window the pass runs: the packed products take that many columns.
 constexpr int kMaxWindow = 8;
 /// The prompt path: a span's tokens, its chunk of dense rows, the rows one attention launch takes, the shortest span.
-constexpr int kPromptSpan = 4096, kPromptChunk = 256, kAttendRows = 32, kPromptMin = 64;
+/// A loop model keeps a selection buffer for each indexer layer of the loop, so its span is half as long.
+constexpr int kPromptSpan = 8192, kPromptSpanLoop = 4096, kPromptChunk = 256, kAttendRows = 32, kPromptMin = 64;
 
 class MlaDsaSession final : public model::ModelSession {
 public:
@@ -81,6 +82,7 @@ private:
     bool alloc_scratch(Scratch& s, int rows, std::string& err);
     bool alloc_window(std::string& err);
     bool open_prompt_path(std::string& err);
+    bool alloc_span(const prefill::ExpertPromptSpec& spec, size_t widest, std::string& err);
     bool run_span(const int32_t* tokens, int T, int64_t pos, std::string& err);
     bool span_moe(int layer, int T, std::string& err);
     const void* mmq_weight(const DevTensor& w, int K, std::string& err);
@@ -108,6 +110,7 @@ private:
     const Geometry& g_;
     cudaStream_t stream_ = nullptr;
     uint64_t context_ = 0;
+    int span_ = 0;                   // the prompt path's span of this model
     int n_sel_ = 0;                  // the current call's selection width
     int32_t* sel_ = nullptr;         // [T][n_sel_]: the current call's selection, kept by the layers that have no indexer
     int32_t* iota_ = nullptr;        // [context] the positions

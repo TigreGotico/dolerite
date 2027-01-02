@@ -144,6 +144,8 @@ bool MlaDsaSession::gate_start(int cycle, const float* x, float* in, float* beta
 
 bool MlaDsaSession::alloc_scratch(Scratch& s, int rows, std::string& err) {
     const Geometry& g = g_;
+    // the prompt path's attention takes all of a chunk's rows at once and needs no partials
+    const bool chunk = rows > kMaxWindow;
     const size_t T = rows, A = std::min(rows, kAttendRows), E = (size_t) g.n_embd, H = (size_t) g.n_head, IH = (size_t) g.idx_heads;
     const size_t SF = (size_t) g.n_ff_exp * std::max(g.n_shared, 1);
     const size_t MLP = std::max<size_t>(g.n_ff, SF);
@@ -174,8 +176,8 @@ bool MlaDsaSession::alloc_scratch(Scratch& s, int rows, std::string& err) {
     f(s.scores, A * context_);
     f(s.ids, T == kMaxWindow ? (size_t) n_sel_bufs_ * T * n_sel : 0);
     f(s.out_n, T);
-    f(s.work, attend_work_floats(A, g.n_head, n_sel + window));
-    f(s.wids, window ? A * (n_sel + window) : 0);
+    f(s.work, chunk ? 0 : attend_work_floats(T, g.n_head, n_sel + window));
+    f(s.wids, window ? T * (n_sel + window) : 0);
     f(s.cin, window ? T * E : 0);
     f(s.beta, window ? T : 0);
     f(s.gate, T * MLP);
@@ -400,21 +402,18 @@ bool MlaDsaSession::attention(const Visit& v, int T, int64_t pos, std::string& e
     latent_write(s.kv, (const float*) kvn->ptr, g.rms_eps, rope_, cache, pos, T, stream_);
     query_split(s.q, s.nope, s.qabs, g.nope, H, pos, T, rope_, stream_);
     if (!heads_proj(kb, s.nope, g.nope, s.qabs, kRowValues, T, kLatent, g.nope, err)) return false;
-    for (int t0 = 0; t0 < T; t0 += kAttendRows) {
-        const int n = std::min(kAttendRows, T - t0);
-        const uint16_t* cells = cache;
-        const int32_t* ids = sel_ + (size_t) t0 * n_sel_;
-        int width = n_sel_;
-        if (v.second) {
-            // the first cycle's cells by the selection, then this cache's window, addressed from the first's start
-            cells = latent_ + (size_t) layer * context_ * kRowValues;
-            window_ids(ids, s.wids, n_sel_, g.window, (int64_t) (v.slot - layer) * (int64_t) context_, pos + t0, n, stream_);
-            ids = s.wids;
-            width += g.window;
-        }
-        attend(s.qabs + (size_t) t0 * H * kRowValues, cells, ids, s.ao + (size_t) t0 * H * kLatent, kq_scale_, n, H, width, s.work,
-               stream_);
+    const uint16_t* cells = cache;
+    const int32_t* ids = sel_;
+    int width = n_sel_;
+    if (v.second) {
+        // the first cycle's cells by the selection, then this cache's window, addressed from the first's start
+        cells = latent_ + (size_t) layer * context_ * kRowValues;
+        window_ids(ids, s.wids, n_sel_, g.window, (int64_t) (v.slot - layer) * (int64_t) context_, pos, T, stream_);
+        ids = s.wids;
+        width += g.window;
     }
+    if (cur_ == &ws_) attend_prompt(s.qabs, cells, ids, s.ao, kq_scale_, T, H, width, stream_);
+    else attend(s.qabs, cells, ids, s.ao, kq_scale_, T, H, width, s.work, stream_);
     if (!heads_proj(vb, s.ao, kLatent, s.vo, g.v_dim, T, g.v_dim, kLatent, err)) return false;
     return proj(wo, s.vo, s.mix, T, E, H * g.v_dim, err);
 }
@@ -648,8 +647,9 @@ model::Result MlaDsaSession::prefill_chunk(const model::PrefillRequest& r) {
     std::string err;
     for (int done = 0; done < r.n_tokens;) {
         const int left = r.n_tokens - done;
-        const bool span = pmoe_ && left >= kPromptMin;
-        const int piece = std::min(span ? kPromptSpan : kMaxWindow, left);
+        // a long read stays on the prompt path to its end: a short last piece rounds as the rows before it do
+        const bool span = pmoe_ && r.n_tokens >= kPromptMin;
+        const int piece = std::min(span ? span_ : kMaxWindow, left);
         const bool ok = span ? run_span(r.tokens + done, piece, r.pos + done, err) : run(r.tokens + done, piece, r.pos + done, 1, err);
         if (!ok) return {model::Status::Error, err};
         done += piece;

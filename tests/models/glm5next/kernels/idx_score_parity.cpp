@@ -3,7 +3,8 @@
 // added in h order). The oracle sums straight through where the kernel reduces across a warp, so the gate is a 1e-4
 // tolerance on the score rather than bit-exactness: what is checked is the arithmetic, the visibility rule
 // (p < (pos+1)/pool, -INFINITY beyond it) and that a token's scores do not depend on its window. Model geometry
-// 32 heads x 128, pool 4; 5 heads x 64 pool 3 as an asymmetric canary.
+// 32 heads x 128, pool 4; 5 heads x 64 pool 3 as an asymmetric canary; 64 heads x 128 pool 1, which has a kernel of
+// its own; at 32 tokens and over 2,048 pools its blocks take more than one tile each.
 #include "basalt/kernels/indexer.hpp"
 
 #include <cuda_runtime.h>
@@ -66,13 +67,14 @@ int main() {
         return 77;
     }
 
-    struct Geom { int n_head, head_dim, pool; };
-    const Geom geoms[] = {{32, 128, 4}, {5, 64, 3}};
-    const int n_tokens = 2;
-    const int n_pool = 37;
-    const int32_t pos[2] = {19, 41};
+    struct Geom { int n_head, head_dim, pool, n_tokens, n_pool; };
+    const Geom geoms[] = {{32, 128, 4, 2, 37}, {5, 64, 3, 2, 37}, {64, 128, 1, 2, 37}, {64, 128, 1, 32, 2100}};
 
     for (const Geom& g : geoms) {
+        const int n_tokens = g.n_tokens, n_pool = g.n_pool;
+        // the first token sees about half the pools, the later ones all but a few
+        std::vector<int32_t> pos((size_t) n_tokens);
+        for (int t = 0; t < n_tokens; ++t) pos[(size_t) t] = t == 0 ? n_pool / 2 : n_pool + 4 - 3 * t;
         const float w_scale = 1.0f / std::sqrt((float) (g.head_dim * g.n_head));
         Lcg rng;
         std::vector<float> iq((size_t) n_tokens * g.n_head * g.head_dim), w((size_t) n_tokens * g.n_head);
@@ -90,7 +92,7 @@ int main() {
         cudaMemcpy(d_iq, iq.data(), iq.size() * 4, cudaMemcpyHostToDevice);
         cudaMemcpy(d_w, w.data(), w.size() * 4, cudaMemcpyHostToDevice);
         cudaMemcpy(d_pooled, pooled.data(), pooled.size() * 4, cudaMemcpyHostToDevice);
-        cudaMemcpy(d_pos, pos, sizeof(int32_t) * n_tokens, cudaMemcpyHostToDevice);
+        cudaMemcpy(d_pos, pos.data(), sizeof(int32_t) * n_tokens, cudaMemcpyHostToDevice);
 
         basalt::kernels::idx_score(d_iq, d_w, d_pooled, d_pos, d_scores, n_tokens, n_pool, g.n_head,
                                             g.head_dim, g.pool, w_scale, 0);

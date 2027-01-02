@@ -83,7 +83,7 @@ void NemotronSession::keep_hidden(const float* X, int T0, int T, int64_t pos) {
 
 bool NemotronSession::mtp_open(std::string& err) {
     const Geometry& g = g_;
-    const size_t rows = (size_t) std::max(chunk_, kMaxWindow);
+    const size_t rows = (size_t) (ws_ ? chunk_ : std::max(kRing, kMaxWindow));   // a prompt chunk, or a window and what the block still has to read
     if (!ck(cudaMalloc(reinterpret_cast<void**>(&hring_), (size_t) kRing * g.n_embd * sizeof(float)), "the MTP ring", err) ||
         !ck(cudaMalloc(reinterpret_cast<void**>(&mh_), rows * g.n_embd * sizeof(float)), "the MTP rows", err) ||
         !ck(cudaMalloc(reinterpret_cast<void**>(&mx_), rows * g.n_embd * sizeof(float)), "the MTP rows", err) ||

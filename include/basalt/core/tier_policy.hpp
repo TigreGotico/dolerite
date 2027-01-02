@@ -103,6 +103,10 @@ inline int look_half_life(int victim_half_life, const Homes& homes, bool frozen)
 /// What RAM cannot take stays in the file, so a shortfall of N places puts N experts there.
 Homes plan_homes(int n_expert, int main_slots, int peer_slots, int ram_slots, int ram_cap);
 
+/// The `ram_cap` of a tier that wants copies-only where RAM holds the experts once (ExpertTierSpec::copies_once): -1, so
+/// that the free RAM alone decides, when the machine has a place for each expert the second card does not home.
+int copies_once_cap(int n_expert, int peer_slots, int ram_cap);
+
 /// Host RAM room a tier covering `n_layers` of the model's `total_layers` MoE layers counts toward `plan_homes`'s
 /// `ram_cap` (the whole machine's expert RAM room shared proportionally by layer count). When this tier owns every
 /// layer (`total_layers <= n_layers`, including `total_layers == 0`), returns `whole_room` unchanged.

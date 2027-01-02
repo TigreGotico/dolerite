@@ -5,6 +5,8 @@
 // kernel's time per call.
 #include "models/mladsa/kernels/mla.hpp"
 
+#include "basalt/kernels/native_mmvq.hpp"
+
 #include <cuda_bf16.h>
 #include <cuda_fp16.h>
 #include <cuda_runtime.h>
@@ -301,6 +303,82 @@ void check_attend() {
     cudaFree(di);
 }
 
+// The prompt's attention against the double reference and the window's kernel: tiles of cells with masked ones in the
+// middle (a second cycle's rows), more than one block of heads with the last part full, magnitudes that make the softmax
+// rescale between tiles, and a row that keeps its bits whatever rows are beside it.
+void check_attend_prompt(int H) {
+    const int T = 5, n_sel = 300, cells = 500;
+    const float scale = 0.13f;
+    auto q = rnd((size_t) T * H * kRowValues, 0.4f);
+    auto kv = f16_row(rnd((size_t) cells * kRowValues, 0.4f));
+    // late cells score higher, so that the running maximum moves between tiles
+    for (int c = 0; c < cells; ++c)
+        for (int i = 0; i < kRowValues; ++i) kv[(size_t) c * kRowValues + i] += (float) c / cells * q[(size_t) i];
+    kv = f16_row(kv);
+    std::vector<uint16_t> cache(kv.size());
+    for (size_t i = 0; i < kv.size(); ++i) {
+        const __half v = __float2half(kv[i]);
+        std::memcpy(&cache[i], &v, 2);
+    }
+    std::vector<int32_t> ids((size_t) T * n_sel, -1);
+    for (int t = 0; t < T; ++t) {
+        std::vector<int32_t> all(cells);
+        for (int i = 0; i < cells; ++i) all[(size_t) i] = i;
+        std::shuffle(all.begin(), all.end(), rng);
+        std::sort(all.begin(), all.begin() + 70 + 50 * t);
+        for (int j = 0; j < 70 + 50 * t; ++j) ids[(size_t) t * n_sel + j + (j >= 40 ? 10 : 0)] = all[(size_t) j];
+    }
+    float *dq = dev(q), *out = dev(std::vector<float>((size_t) T * H * kLatent)),
+          *work = dev(std::vector<float>(attend_work_floats(T, H, n_sel)));
+    uint16_t* dc = dev(cache);
+    int32_t* di = dev(ids);
+    attend_prompt(dq, dc, di, out, scale, T, H, n_sel, nullptr);
+    auto got = host(out, (size_t) T * H * kLatent);
+    std::vector<double> ref(got.size());
+    for (int t = 0; t < T; ++t)
+        for (int h = 0; h < H; ++h) {
+            const float* qr = q.data() + ((size_t) t * H + h) * kRowValues;
+            std::vector<double> sc;
+            std::vector<int> id;
+            double mx = -1e300;
+            for (int j = 0; j < n_sel; ++j) {
+                const int c = ids[(size_t) t * n_sel + j];
+                if (c < 0) continue;
+                double d = 0;
+                for (int i = 0; i < kRowValues; ++i) d += (double) qr[i] * kv[(size_t) c * kRowValues + i];
+                sc.push_back(d * scale);
+                id.push_back(c);
+                mx = std::max(mx, sc.back());
+            }
+            double den = 0;
+            double* o = ref.data() + ((size_t) t * H + h) * kLatent;
+            for (size_t j = 0; j < sc.size(); ++j) {
+                const double p = std::exp(sc[j] - mx);
+                den += p;
+                for (int i = 0; i < kLatent; ++i) o[i] += p * kv[(size_t) id[j] * kRowValues + i];
+            }
+            for (int i = 0; i < kLatent; ++i) o[i] /= den;
+        }
+    char what[80];
+    // the scaled query and the probabilities are fp16: 2e-3 relative
+    std::snprintf(what, sizeof what, "attend_prompt %d tokens x %d heads", T, H);
+    report(what, got, ref, 2e-3);
+    attend(dq, dc, di, out, scale, T, H, n_sel, work, nullptr);
+    auto chunked = host(out, (size_t) T * H * kLatent);
+    std::snprintf(what, sizeof what, "attend_prompt %d heads against attend", H);
+    report(what, got, std::vector<double>(chunked.begin(), chunked.end()), 2e-3);
+    attend_prompt(dq + (size_t) 3 * H * kRowValues, dc, di + (size_t) 3 * n_sel, out, scale, 1, H, n_sel, nullptr);
+    auto one = host(out, (size_t) H * kLatent);
+    const bool same = std::equal(one.begin(), one.end(), got.begin() + (size_t) 3 * H * kLatent);
+    std::printf("%-44s %s\n", "attend_prompt: a row alone, same bits", same ? "ok" : "FAIL");
+    failures += !same;
+    cudaFree(dq);
+    cudaFree(out);
+    cudaFree(work);
+    cudaFree(dc);
+    cudaFree(di);
+}
+
 void check_loop() {
     // a rope without scaling in consecutive pairs, as GLM-5.4's indexer
     const int T = 3, heads = 32;
@@ -401,6 +479,31 @@ void benches() {
         char what[64];
         std::snprintf(what, sizeof what, "attend %d tokens x 2048 cells", T);
         bench(what, [&] { attend(q, cache, di, out, 0.13f, T, H, n_sel, work, nullptr); });
+        std::snprintf(what, sizeof what, "attend_prompt %d tokens x 2048 cells", T);
+        bench(what, [&] { attend_prompt(q, cache, di, out, 0.13f, T, H, n_sel, nullptr); });
+    }
+    {
+        float *qs = dev(rnd((size_t) 256 * H * kRowValues, 0.4f)), *os = dev(std::vector<float>((size_t) 256 * H * kLatent)),
+              *ws = dev(std::vector<float>(attend_work_floats(32, H, n_sel)));
+        std::vector<int32_t> many((size_t) 256 * n_sel);
+        for (size_t i = 0; i < many.size(); ++i) many[i] = (int32_t) ((i * 13) % cells);
+        int32_t* dm = dev(many);
+        bench("attend 32 tokens x 2048 cells", [&] { attend(qs, cache, dm, os, 0.13f, 32, H, n_sel, ws, nullptr); });
+        bench("attend_prompt 256 tokens x 2048 cells", [&] { attend_prompt(qs, cache, dm, os, 0.13f, 256, H, n_sel, nullptr); });
+        for (float* p : {qs, os, ws}) cudaFree(p);
+        cudaFree(dm);
+    }
+    for (auto [n_in, n_out] : {std::pair<int, int>{128, 512}, {512, 128}}) {
+        const size_t bytes = bk::native_mmvq_weight_bytes(8, n_in, (size_t) n_out * H);
+        uint8_t *wq = dev(std::vector<uint8_t>(bytes, 1)), *xq = dev(std::vector<uint8_t>(bk::native_q8_1_bytes(n_in, H), 1));
+        char what[64];
+        std::snprintf(what, sizeof what, "q8_0 heads %d x %d", n_in, n_out);
+        cudaStream_t stream = nullptr;
+        cudaStreamCreate(&stream);
+        bench(what, [&] { bk::native_q8_0_mmvq_heads(wq, xq, out, n_in, n_out, H, stream); });
+        cudaStreamDestroy(stream);
+        cudaFree(wq);
+        cudaFree(xq);
     }
     bench("heads_gemv 512 x 128, fp32", [&] { heads_gemv(x, nope, wk, rows, kRowValues, kLatent, nope, H, 1, nullptr); });
     bench("query_split 8 tokens", [&] { query_split(x, out, rows, nope, H, 100, 8, rope(), nullptr); });
@@ -414,6 +517,9 @@ int main() {
     check_query_and_indexer();
     check_heads_gemv();
     check_attend();
+    // H % 32 != 0: the last block's upper heads are masked
+    check_attend_prompt(128);
+    check_attend_prompt(72);
     check_loop();
     benches();
     std::printf("%s (%d failures)\n", failures ? "FAIL" : "PASS", failures);

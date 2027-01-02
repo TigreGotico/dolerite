@@ -10,6 +10,8 @@
 // resume 900 positions back and prints the answer; `repeat` reads it whole 40 times and fails unless every read gives
 // the same row. `--before` reads another prompt first.
 //
+// A read prints `read to N` at the end of each of its pieces.
+//
 // `--expert-ram` holds N experts a layer in RAM, so the rest are read from the file; `--expert-vram` at most N on
 // the card; `--resident-gib` is --resident-budget-gib.
 //
@@ -75,6 +77,7 @@ struct Run {
         r.tokens = ids.data() + pos;
         r.n_tokens = r.total_tokens = n;
         r.pos = pos;
+        r.progress = [](int done) { std::printf("read to %d\n", done); };
         const model::Result res = s.prefill_chunk(r);
         require(res.ok(), "prefill: " + res.message);
         s.end_prompt();

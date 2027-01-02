@@ -396,14 +396,15 @@ int q80_segments_section(cudaStream_t s) {
 }
 
 // ---- native_q8_0_mmvq_heads: n_heads block-diagonal Q8_0 products in one launch, bitwise against a call per head at
-// the two per-head geometries GLM-5.3-Flash's MLA uses (k_b: 64 heads of 512 rows over 256 inputs, v_b: 64 heads of
-// 256 rows over 512), and head 0 against a float64 reference over the dequantized weights.
+// per-head geometries of GLM-5.3-Flash's MLA (k_b: 64 heads of 512 rows over 256 inputs, v_b: 64 heads of 256 rows
+// over 512), Xing4.1's (128 heads: 512 rows over 128, 128 rows over 512), a short last run of rows, and long rows (1024
+// inputs, the one-row-a-block kernel), and head 0 against a float64 reference over the dequantized weights.
 int q80_heads_section(cudaStream_t s) {
     namespace k = basalt::kernels;
     std::printf("\n=== Q8_0 heads ===\n");
     constexpr int Q8_0 = 8, BYTES = 34;
     struct Geom { int n_in, n_out, heads; };
-    const Geom geoms[2] = {{256, 512, 64}, {512, 256, 64}};
+    const Geom geoms[] = {{256, 512, 64}, {512, 256, 64}, {128, 512, 128}, {512, 128, 128}, {128, 44, 3}, {1024, 40, 8}};
     int bad = 0;
     std::mt19937 rng(4242u);
     std::normal_distribution<float> nd(0.f, 1.f);

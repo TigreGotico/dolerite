@@ -306,11 +306,12 @@ bool ExpertTier::open(const Reserve& reserve, float* h_rows, core::LoadPlan& rea
                                           p.one_each_ram, main_homes_bytes(p, eff_main))
             : slice_room / p.one_each_ram;
     // Keep GPU homes on unified memory unless a diagnostic requests a specific RAM tier.
-    const int ram_cap = s_.keep_homes ? 0
+    int ram_cap = s_.keep_homes ? 0
                         : s_.diag_tier_ram >= 0 ? -1
                         : p.unified ? 0
                         : ram_given ? -1
                         : (int) std::min<uint64_t>(cap_places > 0 ? cap_places - 1 : 0, 1u << 20);
+    if (s_.copies_once && !s_.keep_homes && !p.unified) ram_cap = core::policy::copies_once_cap(n_expert_, p.peer_slots, ram_cap);
     shared_probe(p.unified, p.main_homes, p.peer_slots, ram_cap, hm, usable, p.ram_reserve, plan_extra, ram_in);
     int ram_slots = shared_held_ ? n_expert_ : ram_in();
     core::policy::Homes homes = homes_;

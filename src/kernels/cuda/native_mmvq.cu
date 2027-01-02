@@ -406,11 +406,10 @@ void native_q8_0_mmvq_heads(const void* weights, const void* x_q8_1, float* y, i
     const auto s = static_cast<cudaStream_t>(stream);
     const dim3 threads(WARP, WARPS);
     if (n_in / 32 < 2 * WARPS * WARP / 8) {
-        const unsigned blocks = unsigned((std::size_t(n_out) + WARPS - 1) / WARPS);
-        launch_pdl(native_small_q80_heads_kernel<true>, dim3(blocks, unsigned(n_heads)), threads, 0, s, w, x, y, n_in,
-                   n_out);
+        const unsigned blocks = unsigned((std::size_t(n_out) + kShortHeadRows - 1) / kShortHeadRows);
+        launch_pdl(native_short_q80_heads_kernel, dim3(blocks, unsigned(n_heads)), threads, 0, s, w, x, y, n_in, n_out);
     } else {
-        launch_pdl(native_small_q80_heads_kernel<false>, dim3(unsigned(n_out), unsigned(n_heads)), threads, 0, s, w, x,
+        launch_pdl(native_small_q80_heads_kernel, dim3(unsigned(n_out), unsigned(n_heads)), threads, 0, s, w, x,
                    y, n_in, n_out);
     }
     launch_check();

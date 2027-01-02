@@ -19,10 +19,15 @@ if(BUILD_TESTING)
   basalt_embed_manifest(mladsa_logits)
   find_package(Python3 3.12 COMPONENTS Interpreter QUIET)
   if(Python3_Interpreter_FOUND)
-    # a long prompt over a tiny pack (GPU; needs numpy, else skipped)
+    # a long prompt over a tiny pack (GPU; needs numpy, else skipped); llama.cpp's ggml, if found, adds the mixed types
+    find_library(BASALT_TEST_GGML ggml-base)
+    set(_ggml "")
+    if(BASALT_TEST_GGML)
+      set(_ggml --ggml-lib ${BASALT_TEST_GGML})
+    endif()
     basalt_gpu_test(NAME mladsa_long_request
                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/models/mladsa/long_request.py
-                            $<TARGET_FILE:mladsa_logits>)
+                            $<TARGET_FILE:mladsa_logits> ${_ggml})
     basalt_gpu_test(NAME mladsa_penalty_request
                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/models/mladsa/penalty_request.py
                             $<TARGET_FILE:penalty_window> $<TARGET_FILE:basalt>)

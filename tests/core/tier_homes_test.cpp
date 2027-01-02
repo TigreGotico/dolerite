@@ -31,6 +31,16 @@ int main() {
         CHECK(h.main == 34 && h.peer == 46 && h.ram == 220 && h.file == 84);
         h = plan_homes(384, 34, 500, 10, -1);
         CHECK(h.main == 0 && h.peer == 384 && h.ram == 0 && h.file == 0);
+        // room for the experts once but not twice: homes, unless the tier asks for copies as soon as they fit once
+        h = plan_homes(256, 61, 0, 256, 300);
+        CHECK(h.main == 61 && h.ram == 195 && h.file == 0);
+        h = plan_homes(256, 61, 0, 256, copies_once_cap(256, 0, 300));
+        CHECK(h.main == 0 && h.ram == 256 && h.file == 0);
+        h = plan_homes(256, 61, 0, 255, copies_once_cap(256, 0, 300));   // the free RAM is one place short
+        CHECK(h.main == 61 && h.ram == 195 && h.file == 0);
+        CHECK(copies_once_cap(256, 0, 256) == -1 && copies_once_cap(256, 0, 255) == 255);
+        CHECK(copies_once_cap(256, 40, 216) == -1 && copies_once_cap(256, 40, 215) == 215);
+        CHECK(copies_once_cap(256, 300, 0) == -1);
         // a shortfall of n places puts n experts in the file, never more
         for (int n : {1, 2, 13}) {
             h = plan_homes(384, 34, 46, 304 - n, -1);

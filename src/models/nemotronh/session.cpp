@@ -29,6 +29,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace basalt::models::nemotronh {
@@ -142,6 +143,12 @@ NemotronSession::NemotronSession(NemotronModel& model, std::string& err) : model
         if (ws_)
             for (void* q : ws_->blocks) cudaFree(q);
         ws_.reset();
+        // the span's buffers too: the expert tier takes the room
+        for (void** q : {&wxq_, (void**) &wbounds_, (void**) &wids_, (void**) &sx_, (void**) &sx2_, (void**) &slat_, (void**) &sesum_,
+                         (void**) &sids_, (void**) &sw_})
+            cudaFree(std::exchange(*q, nullptr));
+        if (h_wids_) cudaFreeHost(std::exchange(h_wids_, nullptr));
+        cudaGetLastError();
     }
     if (mtp_ && !mtp_open(err)) return;
     basalt::log::info("basalt nemotronh session", "context=%llu caches=%.1f MiB window scratch=%.1f MiB prompt chunk=%d", (unsigned long long) context_,

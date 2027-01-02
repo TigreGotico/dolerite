@@ -159,7 +159,10 @@ core::ExpertTierSpec MlaDsaModel::tier_spec() const {
     s.pool_workers = req_.pool_workers;
     s.pool_affinity = req_.pool_affinity;
     s.pool_affinity_given = req_.pool_affinity_given;
-    s.bus_share = (float) req_.bus_share;
+    // On a card with memory of its own, copies write faster than homes, and every miss over the bus faster than the learned
+    // share in both layouts (measured on Xing4.1).
+    s.copies_once = true;
+    s.bus_share = req_.bus_share_given ? (float) req_.bus_share : 1.0f;
     s.expert_profile = req_.expert_profile;
     s.lend_segment = kExpertLendSegment;
     s.claims_per_row = kClaimsPerRow;

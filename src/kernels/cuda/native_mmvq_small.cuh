@@ -323,16 +323,42 @@ __global__ void native_small_q80_seg_kernel(const Q80Block* __restrict__ w, SegA
     small_q80_body<false, false, NCOLS>(w + std::size_t(p.row0) * (n_in / 32), p.x, p.y, n_in, p.n_out, p.bx);
 }
 
+// Short rows of many heads (the SmallK lengths): a warp takes a row, where the one-head kernel's layout would leave most
+// of a block's threads without a weight block. Lane l holds what that kernel's threads l + 32 k hold (k < WARPS; 2 of
+// a row's words each) and adds them in its warps' order before the same warp sum, so every output is its bits.
+constexpr int kShortHeadRows = 32;   // rows of a head a block
+__launch_bounds__(WARPS * WARP, 1)
+__global__ void native_short_q80_heads_kernel(const Q80Block* __restrict__ w, const Q81Block* __restrict__ x,
+                                              float* __restrict__ y, int n_in, int n_out) {
+    const std::size_t blocks = std::size_t(n_in / 32);
+    const std::size_t h = std::size_t(blockIdx.y);
+    const int warp = int(threadIdx.y), lane = int(threadIdx.x);
+    const int first = int(blockIdx.x) * kShortHeadRows, end = min(first + kShortHeadRows, n_out);
+    const Q80Block* wh = w + h * std::size_t(n_out) * blocks;
+    const Q81Block* xh = x + h * blocks;
+    pdl_launch_dependents();
+    pdl_wait();
+    for (int row = first + warp; row < end; row += WARPS) {
+        float sum = 0.f;
+        for (int t = lane; t < int(blocks) * 4; t += WARP) {
+            const int kbx = t / 4;
+            // each product rounded before it is added, as the warps' partials are
+            sum = __fadd_rn(sum, small_q8_dot_s<false>(wh + std::size_t(row) * blocks + kbx, xh + kbx, 2 * (t % 4)));
+        }
+        sum = warp_sum(sum);
+        if (lane == 0) y[h * std::size_t(n_out) + row] = sum;
+    }
+}
+
 // n_heads block-diagonal products in one launch: head h multiplies its own n_out rows by its own activation row.
-// Each head's blocks run as its own native_small_q80_kernel launch would (SmallK included), so every output is that
-// call's bits.
-template<bool SmallK>
+// Each head's blocks run as its own native_small_q80_kernel launch would, so every output is that call's bits. Rows of
+// 32 WARPS WARP / 8 values and up; shorter ones take native_short_q80_heads_kernel.
 __launch_bounds__(WARPS * WARP, 1)
 __global__ void native_small_q80_heads_kernel(const Q80Block* __restrict__ w, const Q81Block* __restrict__ x,
                                               float* __restrict__ y, int n_in, int n_out) {
     const std::size_t blocks = std::size_t(n_in / 32);
     const std::size_t h = std::size_t(blockIdx.y);
-    small_q80_body<SmallK, false, 1>(w + h * std::size_t(n_out) * blocks, x + h * blocks, y + h * std::size_t(n_out),
+    small_q80_body<false, false, 1>(w + h * std::size_t(n_out) * blocks, x + h * blocks, y + h * std::size_t(n_out),
                                      n_in, n_out, int(blockIdx.x));
 }
 

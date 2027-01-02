@@ -73,14 +73,22 @@ To set an alias and a port, save this as `basalt_config.json` in the repository 
 bin/basalt serve --config basalt_config.json
 ```
 
-The card holds the dense tensors and as many experts as fit. The CPU computes the other experts from RAM.
+The card holds the dense tensors and as many experts as fit. When RAM has room for
+every expert, it holds them all in locked memory, the card holds copies of the most used ones, and the PCIe bus brings the
+others when a token needs them. With less free RAM at the start, the card holds the only copy of some experts.
 The CPU rounds an expert's input differently from the card. Thus a run with experts in RAM can pick another token
 where two tokens are close, and it can differ from the run before.
 
-A prompt of 64 tokens or more goes through the prompt path: spans of up to 4,096 tokens, one layer at a time, in
-chunks of 256. The card computes all routed experts of a span, also the experts that are in RAM. The prompt path
-needs the MMQ products for every matrix that is not F32 or BF16. If one is missing, the server says so and reads
-prompts in windows of 8 tokens.
+A prompt of 64 tokens or more goes through the prompt path: spans of up to 8,192 tokens, one layer at a time, in
+chunks of 256. A model with a loop has spans of up to 4,096 tokens. The card computes all routed experts of a span, also the experts that are in RAM. The attention of
+this path runs on the tensor cores, with the queries and the attention weights in FP16
+([precision](../precision/xing41.md)).
+
+The card buffers of a span take about 99 KiB per token of the span, 0.8 GiB for 8,192 tokens. A span of 4,096 tokens
+takes half of that, and the server uses it where the larger span does not fit. The engine allocates them at start, and
+the experts get the card memory that stays. If the buffers of the smaller span do not fit either, the server says so and
+reads prompts in windows of 8 tokens. The prompt path needs the MMQ products for every matrix that is not F32 or BF16.
+If one is missing, the server says so and reads prompts in windows of 8 tokens.
 
 The caches of the full context are allocated at start: 52 KiB per token for Xing4.1 Flash. The default context is
 32,768 tokens.
@@ -108,7 +116,8 @@ that file and 100 random tokens.
 
 The final difference comes from the two programs' activation rounding in the quantized experts.
 
-The prompt path was compared with the windows of 8 tokens on the same kind of file. The experts round their input
+The prompt path was compared with the windows of 8 tokens on the same kind of file, with an FP32 attention in both.
+The [precision page](../precision/xing41.md) gives the effect of the FP16 attention. The experts round their input
 differently in the two paths, and both are about 1e-2 from exact arithmetic. With F32 matrices and expert outputs
 set to zero, the two paths give the same log-probabilities.
 

@@ -112,6 +112,9 @@ struct ExpertTierSpec {
     /// The main card keeps its homes whatever room RAM has: for a model whose prompts stage the RAM experts on the card
     /// and never borrow its slots. False: where RAM is roomy the card holds copies only, which a long prompt borrows.
     bool keep_homes = false;
+    /// The card holds copies only as soon as RAM has one place for every expert (core::policy::copies_once_cap): for a
+    /// model that writes faster with every miss copied over the bus than with homes and the CPU's share.
+    bool copies_once = false;
     /// With homes on one card with memory of its own and no RAM tier: the slots beside the homes are filled from the file, in
     /// the profile's order.
     bool copies_from_file = false;
