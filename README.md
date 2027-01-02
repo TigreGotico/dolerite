@@ -23,7 +23,7 @@ Basalt's authors do not support this fork. Report a problem in
 
 The program, its commands, the `.basalt` file format and its extension keep Basalt's names.
 
-![Write speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 22 of 27 cases, llama.cpp in 5.](docs/img/speed-write.png)
+![Write speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 23 of 28 cases, llama.cpp in 5.](docs/img/speed-write.png)
 
 Some rows compare different file types, and some models are Basalt's, measured with Basalt or Dolerite.
 [Benchmarks](docs/benchmarks.md) gives each file, the method, the read speed and each number.
