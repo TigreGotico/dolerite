@@ -24,6 +24,8 @@ from model_file import ModelFile, append_section  # noqa: E402
 from checkpoint_inkling2 import DFLASH2_GLOBAL, DFLASH2_LAYER  # noqa: E402  the same drafter, the same names
 
 ALIGN = 256
+# what the engine takes (src/models/nemotronh: pack.cpp read_drafter, drafter.cpp Drafter::open, the shared attention)
+BLOCK_MAX, HEAD_DIM, GROUP_MAX, RANK_MAX, TOP_K_MAX = 8, 128, 16, 1024, 64
 CODEBOOKS = ("selector.pred", "selector.succ")   # the engine reads them by row
 
 
@@ -77,6 +79,21 @@ def plan(drafter: pathlib.Path, pack_meta: dict, matrices: str = "bf16"):
             or float(dc.get("output_multiplier") or 1.0) != 1.0):
         die(f"{drafter}: a drafter the engine does not run (causal sliding-window layers, SiLU, two-tap convolutions, "
             "plain rope, no softcap or output multiplier)")
+    block, heads, kv = int(dc["block_size"]), int(cfg["num_attention_heads"]), int(cfg["num_key_value_heads"])
+    rank, top_k, group = int(dc["selector_rank"]), int(dc["selector_top_k"]), int(dc["conv_group_size"])
+    for ok, what in (
+            (2 <= block <= BLOCK_MAX, f"a block of {block} rows; the engine takes 2 to {BLOCK_MAX}"),
+            (int(cfg["head_dim"]) == HEAD_DIM, f"heads of {cfg['head_dim']} values; the engine takes {HEAD_DIM}"),
+            (kv >= 1 and heads % kv == 0 and heads // kv <= GROUP_MAX,
+             f"{heads} query heads over {kv} KV heads; the engine takes whole groups of at most {GROUP_MAX}"),
+            (1 <= top_k <= TOP_K_MAX, f"selector_top_k {top_k}; the engine takes 1 to {TOP_K_MAX}"),
+            (1 <= rank <= RANK_MAX and rank % 32 == 0, f"selector_rank {rank}; the engine takes multiples of 32 to {RANK_MAX}"),
+            (group >= 1 and int(cfg["hidden_size"]) % group == 0, f"conv_group_size {group} does not divide the width"),
+            (0 <= int(dc["mask_token_id"]) < int(cfg["vocab_size"]), f"mask_token_id {dc['mask_token_id']} is no token"),
+            (int(cfg["num_hidden_layers"]) >= 1 and int(cfg["intermediate_size"]) >= 1 and int(cfg["sliding_window"]) >= 1,
+             "no layers, no feed-forward width or no window")):
+        if not ok:
+            die(f"{drafter}: {what}")
     found, copies, tensors, at = set(), [], {}, 0
     for path in sorted(drafter.glob("*.safetensors")):
         head, base = header(path)

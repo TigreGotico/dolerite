@@ -55,7 +55,7 @@ uint64_t window_scratch_bytes(const Geometry& g, int T) {
                             (uint64_t) kMaxSumRows * g.expert_io();
     const uint64_t q8 = t * (uint64_t) max_input(g) / 32 * 36 + t * (uint64_t) g.expert_io() / 32 * 36;
     const uint64_t logits = (uint64_t) kMaxWindow * g.n_vocab * sizeof(float);
-    const uint64_t attn = kernels::attn128_scratch_floats(kMaxWindow, g.n_head) * sizeof(float);
+    const uint64_t attn = kernels::attn128_heads_ok(g.n_head, g.n_head_kv) ? kernels::attn128_scratch_floats(kMaxWindow, g.n_head) * sizeof(float) : 0;
     return floats * sizeof(float) + attn + q8 + kernels::native_expert_scratch_bytes(kMaxSumRows, std::max(g.n_ff_exp, 32)) + logits;
 }
 
@@ -74,8 +74,8 @@ NemotronSession::NemotronSession(NemotronModel& model, std::string& err) : model
               std::to_string(g.ssm_head_dim()) + " x " + std::to_string(g.ssm_state);
         return;
     }
-    if (g.count('*') > 0 && (g.head_dim != 128 || !kernels::attn128_heads_ok(g.n_head, g.n_head_kv))) {
-        err = "nemotronh: the attention kernel does not take this pack's heads";
+    if (g.count('*') > 0 && g.head_dim != 128) {
+        err = "nemotronh: the attention kernel takes heads of 128 values, this pack's are " + std::to_string(g.head_dim);
         return;
     }
     if (cudaStreamCreate(&stream_) != cudaSuccess) {
@@ -87,6 +87,7 @@ NemotronSession::NemotronSession(NemotronModel& model, std::string& err) : model
         mamba_index_.push_back(g.kind(l) == 'M' ? nm++ : -1);
         attn_index_.push_back(g.kind(l) == '*' ? na++ : -1);
     }
+    shared_attn_ = kernels::attn128_heads_ok(g.n_head, g.n_head_kv);
     mtp_ = model.mtp_on();
     if (mtp_) mtp_attn_ = na++;   // the MTP block's attention keeps a cache of its own after the stack's
     const size_t ssm = (size_t) nm * g.ssm_heads * g.ssm_head_dim() * g.ssm_state;
@@ -116,8 +117,8 @@ NemotronSession::NemotronSession(NemotronModel& model, std::string& err) : model
     std::iota(at.begin(), at.end(), 0);
     if (!ck(cudaMalloc(reinterpret_cast<void**>(&attn_pos_), context_ * sizeof(int32_t)), "the attention's positions", err) ||
         !ck(cudaMemcpy(attn_pos_, at.data(), context_ * sizeof(int32_t), cudaMemcpyHostToDevice), "the attention's positions", err) ||
-        !ck(cudaMalloc(reinterpret_cast<void**>(&attn_scr_), kernels::attn128_scratch_floats(T, g.n_head) * sizeof(float)),
-            "the attention's scratch", err))
+        (shared_attn_ && !ck(cudaMalloc(reinterpret_cast<void**>(&attn_scr_), kernels::attn128_scratch_floats(T, g.n_head) * sizeof(float)),
+                             "the attention's scratch", err)))
         return;
     if (!ck(cudaMalloc(&dq8_, (size_t) T * max_input(g) / 32 * 36), "the q8_1 rows", err) ||
         !ck(cudaMalloc(&x_q8_, (size_t) T * W / 32 * 36), "the experts' q8_1 rows", err) ||
@@ -440,7 +441,9 @@ bool NemotronSession::attention(int layer, int ai, const float* normed, float* o
     uint16_t* vc = kv_v_ + (size_t) ai * layer_cells;
     kv_write(s->k, s->v, kc, vc, pos, T, NKV, HD, stream_);
     // by the pass, not the chunk: a row's bits do not depend on how long the prompt's tail is
-    if (wide_) {
+    if (!shared_attn_) {
+        attn128(s->q, kc, vc, s->ao, pos, T, NH, NKV, stream_);
+    } else if (wide_) {
         kernels::attn128_prompt({s->q, pos, nullptr, {NH, NKV}, {kc, vc, (int64_t) context_, NKV * HD * 2}, s->ao}, T, stream_);
     } else {   // each row in chunks of its keys, whatever the window's width
         kernels::Attn128Segs kv;

@@ -112,6 +112,12 @@ struct DraftState : spec::DraftRing {
         tree_ready = false;
         tree_offered = 0;
     }
+
+    void rewind(int64_t pos) {
+        end = std::min(end, pos);
+        from = std::min(from, end);
+        clear_offer();
+    }
 };
 
 /// A lone session's drafter pass as a CUDA graph. The graph keeps the addresses and row counts it was captured with, so it is
@@ -313,9 +319,10 @@ inline void note_commit(DraftState& ds, int64_t pos, int n) {
     ds.clear_offer();
 }
 
+// The conversation goes back to pos in place: the rows below it stay, unless none is left there.
 inline void note_rewind(DraftState& ds, int64_t pos) {
-    ds.rewind(pos);
-    ds.clear_offer();
+    if (pos > ds.end) note_reset(ds, pos);
+    else ds.rewind(pos);
 }
 
 /// The floats of a block pass's attention scratch over B rows.

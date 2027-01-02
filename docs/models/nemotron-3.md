@@ -72,8 +72,7 @@ Three kinds of layer in the order the checkpoint's `hybrid_override_pattern` (3.
 - `M`, Mamba-2: `in_proj` into z, xBC and dt; a causal conv of width 4 with SiLU on xBC; the selective scan
   (`dt = softplus(dt + dt_bias)`, `S = exp(dt A) S + dt x B^T`, `y = S C + D x`, groups of heads sharing B and C);
   the gated group norm `w * rms_norm_group(y * silu(z))`; `out_proj`.
-- `*`, attention: grouped-query heads of 128 values, no positional encoding, an FP16 KV cache; at most 32 query heads,
-  with a power of 2 (up to 16) for each KV head.
+- `*`, attention: grouped-query heads of 128 values, no positional encoding, an FP16 KV cache.
 - `E`, mixture of experts: a sigmoid router with a correction bias picks the top-k experts, normalized and scaled;
   the experts are relu^2 (`down(relu(up(x))^2)`, no gate) and run on the latent projection of the normed row (Super:
   1,024 wide), their weighted sum projected back; one shared expert beside them on the normed row.
@@ -131,7 +130,8 @@ caches and the window scratch stay on the main card.
 - `--spec 2`: the pack's MTP block drafts one token a window. It reads the main model's hidden state after the final
   norm and the embedding of the token after it (`eh_proj` over the embedding, then the hidden state), keeps an
   attention cache of its own over the prompt and the reply, and its experts join the expert tier. A two-row window
-  keeps the Mamba-2 states and conv histories after its first row; a dropped draft takes them back there. Off
+  writes its Mamba-2 states aside; when the draft is dropped, the kept row is scanned again from the states before the
+  window. Off
   without `--spec`: the block's experts then take no VRAM.
 - A pack with a DFlash 2 block drafter drafts in windows of its block, 8 tokens, unless `--spec` says otherwise
   (0 or 1: plain decode). The drafter reads the residual after the layers it was trained on and proposes the next 7

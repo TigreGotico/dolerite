@@ -26,9 +26,12 @@ Where Nemotron 3 rounds. Guide: [Nemotron 3](../models/nemotron-3.md). Method: t
 - The Mamba-2 conv, scan and gated norm run in F32; the scan state is F32 and accumulates over the conversation.
 - The attention cache is FP16. The scores are computed on the FP16 tensor cores with FP16 queries, the softmax is taken
   in F32 and the probabilities are rounded to FP16, in a decode window and in a prompt read alike. The relative error of
-  the attention output against an FP64 reference is 1.7e-4 to 2.9e-4. The two paths add the keys in a different order, so a
+  the attention output against an FP64 reference is 1.7e-4 to 2.9e-4. The two paths of the shared kernel add the keys in a different order, so a
   long prompt's answer can differ in wording from the answer after the same prompt read token by token. A decode row's
   result does not depend on the width of its window.
+- The shared attention kernel takes at most 32 query heads, a power of 2 (up to 16) for each KV head. A pack with other
+  head counts uses the model's own kernel for decode windows and prompt reads: scores, softmax and output in F32 over
+  the FP16 cache.
 - The expert sum adds the experts' rows in F32 in a fixed order.
 - Experts stored past their width (to whole 256-value tiles) hold zeros there and read zero inputs: no value moves.
 - A prompt span's products (the projections and the experts) run on MMQ: the activations are rounded to q8_1 and
@@ -39,8 +42,8 @@ Where Nemotron 3 rounds. Guide: [Nemotron 3](../models/nemotron-3.md). Method: t
 
 ## Drafting
 
-A drafted window's rows go through the same layers as plain decoding's; its first row's Mamba-2 state is the one a
-dropped draft goes back to, bit for bit (`nemotronh_ops_parity`). Two rows in one window take the decode products
+A drafted window's rows go through the same layers as plain decoding's. When rows are rejected, the kept rows are
+scanned again from the Mamba-2 states before the window (`nemotronh_drafted`). Two rows in one window take the decode products
 with two columns, whose sums are the same per column, and the experts the tier places where it likes, so drafted
 output equals plain output where the placement does; the three short prompts below gave the same greedy text.
 

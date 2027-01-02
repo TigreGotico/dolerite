@@ -173,9 +173,11 @@ void check_norm() {
     for (float* p : {dy, dz, dw, dout}) cudaFree(p);
 }
 
-// `prompt`: the prompt chunk's kernel in place of the decode's chunks and merge.
-void check_attn(bool prompt, int T, int64_t pos0) {
-    const int NH = 32, NKV = 2, HD = 128;
+// The shared kernel's decode chunks and merge, its prompt block, or ops.cu's for the head counts it does not take.
+enum class Attn { Decode, Prompt, Other };
+
+void check_attn(Attn kind, int T, int64_t pos0, int NH = 32, int NKV = 2) {
+    const int HD = 128;
     const int64_t cells = pos0 + T;
     auto q = rnd((size_t) T * NH * HD), k = rnd((size_t) cells * NKV * HD), v = rnd((size_t) cells * NKV * HD);
     uint16_t *kc, *vc;
@@ -183,7 +185,9 @@ void check_attn(bool prompt, int T, int64_t pos0) {
     cudaMalloc((void**) &vc, (size_t) cells * NKV * HD * 2);
     float *dk = dev(k), *dv = dev(v), *dq = dev(q), *dout = dev(std::vector<float>((size_t) T * NH * HD));
     kv_write(dk, dv, kc, vc, 0, (int) cells, NKV, HD, nullptr);   // every cell, the window's own included
-    if (prompt) {
+    if (kind == Attn::Other) {
+        attn128(dq, kc, vc, dout, pos0, T, NH, NKV, nullptr);
+    } else if (kind == Attn::Prompt) {
         basalt::kernels::attn128_prompt({dq, pos0, nullptr, {NH, NKV}, {kc, vc, cells, NKV * HD * 2}, dout}, T, nullptr);
     } else {
         std::vector<int32_t> at((size_t) T);
@@ -223,8 +227,10 @@ void check_attn(bool prompt, int T, int64_t pos0) {
             }
         }
     char what[96];
-    std::snprintf(what, sizeof what, "attn128 %s 32 heads / 2 KV, %d rows from cell %d", prompt ? "prompt" : "decode", T, (int) pos0);
-    report(what, host(dout, ref.size()), ref, 1e-3);
+    const char* name = kind == Attn::Decode ? "decode" : kind == Attn::Prompt ? "prompt" : "fallback";
+    std::snprintf(what, sizeof what, "attn128 %s %d heads / %d KV, %d rows from %d", name, NH, NKV, T, (int) pos0);
+    // the shared kernel rounds queries and probabilities to fp16; ops.cu's computes in fp32
+    report(what, host(dout, ref.size()), ref, kind == Attn::Other ? 1e-4 : 5e-4);
     for (float* p : {dk, dv, dq, dout}) cudaFree(p);
     cudaFree(kc);
     cudaFree(vc);
@@ -437,12 +443,15 @@ int main() {
     check_scan(37, 16, 40, 64);   // a head's last block holds fewer than 32 channels
     check_scan(20, 16, 8, 256);
     check_norm();
-    check_attn(false, 3, 37);
-    check_attn(false, 8, 4000);   // rows of many chunks
+    check_attn(Attn::Decode, 3, 37);
+    check_attn(Attn::Decode, 8, 4000);   // rows of many chunks
     check_attn_window(5000);
-    check_attn(true, 16, 0);
-    check_attn(true, 67, 37);
-    check_attn(true, 512, 1500);
+    check_attn(Attn::Other, 3, 37, 6, 2);      // 3 query heads a KV head
+    check_attn(Attn::Other, 8, 600, 40, 8);    // 5
+    check_attn(Attn::Other, 2, 300, 64, 8);    // more query heads than the shared kernel takes
+    check_attn(Attn::Prompt, 16, 0);
+    check_attn(Attn::Prompt, 67, 37);
+    check_attn(Attn::Prompt, 512, 1500);
     check_relu2_and_sum();
     check_router();
     check_prompt_kernels();

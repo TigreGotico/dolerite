@@ -43,6 +43,11 @@ void gated_group_norm(const float* y, const float* z, int ld_z, const float* w, 
 void kv_write(const float* k, const float* v, uint16_t* kc, uint16_t* vc, int64_t pos0, int T, int n_kv, int hd,
               cudaStream_t stream);
 
+/// For head counts the shared kernel does not take (attn128_heads_ok). Causal attention: row t (cell pos0 + t) of q [T][n_head][hd] over cells 0 .. pos0 + t of its KV head (head h reads
+/// KV head h / (n_head / n_kv)), softmax at scale 1/sqrt(hd); out [T][n_head][hd]. hd is 128.
+void attn128(const float* q, const uint16_t* kc, const uint16_t* vc, float* out, int64_t pos0, int T, int n_head, int n_kv,
+             cudaStream_t stream);
+
 // ---- the MLPs -----------------------------------------------------------------------------------------------------
 
 /// x[i] = max(x[i], 0)^2.
