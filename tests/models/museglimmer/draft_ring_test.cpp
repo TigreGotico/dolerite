@@ -56,7 +56,7 @@ struct Ring {
     }
     void block(int64_t pos, int b) {
         for (int64_t p = pos; p < pos + b; ++p) cells[(size_t) (p % ds.cells)] = {p, -2};
-        note_written(ds, pos + b);
+        ds.written(pos + b);
     }
     // the cells of positions [lo, hi) are the conversation's own rows
     bool owns(int64_t lo, int64_t hi) const {
