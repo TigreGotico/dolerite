@@ -208,4 +208,18 @@ void NemotronSession::end_prompt() {
     if (core::ExpertTier* t = model_.tier()) t->grow();
 }
 
+// The Mamba-2 states and conv histories at `pos`: when the last window's draft was dropped they go back to where its first
+// row left them. A decode window and a prompt chunk both start here, because a reply can end on a dropped draft.
+void NemotronSession::drop_draft(int64_t pos) {
+    if (mtp_ && snap_valid_ && pos == last_pos0_ + 1) {
+        const Geometry& g = g_;
+        const int nm = g.count('M');
+        cudaMemcpyAsync(ssm_state_, ssm_snap_, (size_t) nm * g.ssm_heads * g.ssm_head_dim() * g.ssm_state * sizeof(float),
+                        cudaMemcpyDeviceToDevice, stream_);
+        cudaMemcpyAsync(conv_hist_, conv_snap_, (size_t) nm * std::max(g.ssm_conv - 1, 0) * g.conv_dim() * sizeof(float),
+                        cudaMemcpyDeviceToDevice, stream_);
+    }
+    snap_valid_ = false;
+}
+
 }  // namespace basalt::models::nemotronh
