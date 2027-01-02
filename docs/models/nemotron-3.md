@@ -77,6 +77,14 @@ takes (Q8_0, Q6_K, IQ4_NL, IQ4_XS); the load refuses another.
 The tokenizer is tekken's split (o200k's case-aware expression, no contractions, one digit a piece), which llama.cpp
 names `pixtral`, with merges ignored for a piece that is a vocabulary entry.
 
+### Drafter
+
+`tools/convert/convert.py --dflash2 DRAFTER_DIR --into PACK --undo-dir DIR` adds a DFlash 2 drafter to a pack;
+`--roll-back` takes it out. The drafter for Cascade 3 30B-A3B is
+[leventct/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2](https://huggingface.co/leventct/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2),
+trained by leventct, licence openmdw-1.1. The pack keeps its BF16 matrices as released, and records its source and
+licence.
+
 ## Running
 
 The routed experts live in the expert tier: in RAM, with the copies the card has room for. The dense part, the
@@ -96,6 +104,10 @@ caches and the window scratch stay on the main card.
   attention cache of its own over the prompt and the reply, and its experts join the expert tier. A two-row window
   keeps the Mamba-2 states and conv histories after its first row; a dropped draft takes them back there. Off
   without `--spec`: the block's experts then take no VRAM.
+- A pack with a DFlash 2 block drafter drafts in windows of its block, 8 tokens, unless `--spec` says otherwise
+  (0 or 1: plain decode). The drafter reads the residual after the layers it was trained on and proposes the next 7
+  tokens; the model checks each one, so the drafts change only the speed. Rejected rows are taken back: the window
+  writes its Mamba-2 states aside, and the kept rows are scanned again from the states before it.
 - The Mamba-2 state only moves forward, so the session keeps no checkpoints: a request that does not continue the
   last one reads its prompt from the start. Parking a conversation and the prompt cache do not apply.
 - Temperature, top-k, top-p, min-p, the repetition, presence and frequency penalties, logit bias and grammars work.

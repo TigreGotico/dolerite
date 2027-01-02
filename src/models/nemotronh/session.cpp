@@ -103,9 +103,11 @@ NemotronSession::NemotronSession(NemotronModel& model, std::string& err) : model
         (kv && (!ck(cudaMalloc(reinterpret_cast<void**>(&kv_k_), kv * sizeof(uint16_t)), "the KV cache", err) ||
                 !ck(cudaMalloc(reinterpret_cast<void**>(&kv_v_), kv * sizeof(uint16_t)), "the KV cache", err))))
         return;
-    if (mtp_ && ((ssm && !ck(cudaMalloc(reinterpret_cast<void**>(&ssm_snap_), ssm * sizeof(float)), "the drafted window's states", err)) ||
-                 (conv && !ck(cudaMalloc(reinterpret_cast<void**>(&conv_snap_), conv * sizeof(float)), "the drafted window's histories", err))))
-        return;
+    if ((mtp_ || model.drafter_on()) && !open_rewind(err)) return;
+    if (model.drafter_on()) {   // before the prompt path: the expert tier takes what is left
+        drafter_ = std::make_unique<Drafter>();
+        if (!drafter_->open(model, err)) return;
+    }
     reset_states();
     s_ = std::make_unique<Scratch>();
     const int T = kMaxWindow, W = g.expert_io();
@@ -298,7 +300,8 @@ NemotronSession::~NemotronSession() {
     if (h_ids_) cudaFreeHost(h_ids_);
     if (h_x_) cudaFreeHost(h_x_);
     if (pend_) finish_pending();
-    for (void* q : {(void*) hring_, (void*) mh_, (void*) mx_, (void*) me_, (void*) mcat_, (void*) mlogits_, (void*) ssm_snap_, (void*) conv_snap_})
+    for (void* q : {(void*) hring_, (void*) mh_, (void*) mx_, (void*) me_, (void*) mcat_, (void*) mlogits_, (void*) ssm_next_,
+                    (void*) hist_old_, (void*) kept_in_, (void*) kept_xbc_, (void*) kept_dt_})
         if (q) cudaFree(q);
     if (h_join_) cudaFreeHost(h_join_);
     if (ids_ready_) cudaEventDestroy(ids_ready_);
@@ -322,7 +325,8 @@ void NemotronSession::finish_pending() {
 }
 
 void NemotronSession::reset_states() {
-    snap_valid_ = false;   // a snapshot belongs to the conversation that ends here
+    rewindable_ = false;   // a window to take back belongs to the conversation that ends here
+    if (drafter_) drafter_->reset();
     const Geometry& g = g_;
     const int nm = g.count('M');
     if (ssm_state_) cudaMemsetAsync(ssm_state_, 0, (size_t) nm * g.ssm_heads * g.ssm_head_dim() * g.ssm_state * sizeof(float), stream_);
@@ -418,16 +422,20 @@ bool NemotronSession::mamba(int layer, int mi, const float* normed, float* out, 
     float* state = ssm_state_ + (size_t) mi * H * P * N;
     const float* xbc_in = s->zxbcdt + I;   // z | xBC | dt
     mamba_conv(xbc_in, R, (const float*) cw->ptr, (const float*) cb->ptr, hist, s->xbc, T, C, K, stream_);
-    float* snap = nullptr;
-    if (snap_rows_) {   // the history and the state after the window's first row, for a draft the next window drops
-        float* hsnap = conv_snap_ + (size_t) mi * std::max(K - 1, 0) * C;
-        cudaMemcpyAsync(hsnap, hist, (size_t) std::max(K - 1, 0) * C * sizeof(float), cudaMemcpyDeviceToDevice, stream_);
-        conv_hist_update(hsnap, xbc_in, R, 1, C, K, stream_);
-        snap = ssm_snap_ + (size_t) mi * H * P * N;
+    float* next = nullptr;
+    if (aside_) {   // what taking rows back needs: the history as it was, this window's rows, and its states aside
+        const size_t at = (size_t) mi * kMaxWindow, row = (size_t) C * sizeof(float);
+        cudaMemcpyAsync(hist_old_ + (size_t) mi * std::max(K - 1, 0) * C, hist, (size_t) std::max(K - 1, 0) * row,
+                        cudaMemcpyDeviceToDevice, stream_);
+        cudaMemcpy2DAsync(kept_in_ + at * C, row, xbc_in, (size_t) R * sizeof(float), row, T, cudaMemcpyDeviceToDevice, stream_);
+        cudaMemcpyAsync(kept_xbc_ + at * C, s->xbc, (size_t) T * row, cudaMemcpyDeviceToDevice, stream_);
+        cudaMemcpy2DAsync(kept_dt_ + at * H, H * sizeof(float), s->zxbcdt + I + C, (size_t) R * sizeof(float), H * sizeof(float), T,
+                          cudaMemcpyDeviceToDevice, stream_);
+        next = ssm_next_ + (size_t) mi * H * P * N;
     }
     conv_hist_update(hist, xbc_in, R, T, C, K, stream_);
     ssd_scan(s->xbc, s->zxbcdt + I + C, R, (const float*) a->ptr, (const float*) d->ptr, (const float*) dtb->ptr, state, s->y, T, H, P,
-             G, N, stream_, snap, 0);
+             G, N, stream_, next);
     gated_group_norm(s->y, s->zxbcdt, R, (const float*) nw->ptr, s->yn, T, I, G, g.rms_eps, stream_);
     return proj(outp, s->yn, out, T, E, I, err);
 }
@@ -521,14 +529,7 @@ bool NemotronSession::moe(int layer, const float* normed, float* out, int T, std
     if (resident_on_) {
         if (!shared_expert()) return false;
         finish_pending();
-        for (int t0 = 0; t0 < T; t0 += kBlockTokens) {
-            const int nt = std::min(kBlockTokens, T - t0);
-            kernels::native_quantize_q8_1(lat + (size_t) t0 * W, x_q8_, W, nt, stream_);
-            resident_.run(layer, L, s->rids + (size_t) t0 * K, nt, K, x_q8_, ex_scr_, ex_rows_, stream_);
-            RowPtrs rp{};
-            for (int r = 0; r < nt * K; ++r) rp.p[r] = ex_rows_ + (size_t) r * W;
-            weighted_sum_block(rp, s->rweights + (size_t) t0 * K, nt, K, W, s->esum + (size_t) t0 * W, stream_);
-        }
+        resident_moe(layer, L, lat, T);
         return join();
     }
     if (!ck(cudaMemcpyAsync(h_ids_, s->rids, (size_t) T * K * sizeof(int32_t), cudaMemcpyDeviceToHost, stream_), "expert ids", err) ||
@@ -685,11 +686,16 @@ bool NemotronSession::run_span(const int32_t* tokens, int T, int64_t pos, std::s
     cur_ = ws_.get();
     wide_ = true;
     bool ok = embed(tokens, T, sx_, err);
+    // the drafter attends to its window of rows: the span's earlier ones are out of every block's reach
+    const int tapped = drafter_ ? (int) std::min<int64_t>(T, drafter_->window()) : 0;
     for (int l = 0; ok && l < g.n_layers; ++l) {
         const char k = g.kind(l);
         ok = k == 'E' ? span_moe(l, sx_, T, err)
                       : span_mixer(l, k, k == 'M' ? mamba_index_[(size_t) l] : k == '*' ? attn_index_[(size_t) l] : -1, sx_, T, pos, err);
+        if (const int j = ok && drafter_ ? drafter_->tap_of(l) : -1; j >= 0)
+            drafter_->tap(j, sx_ + (size_t) (T - tapped) * E, 0, tapped, stream_);
     }
+    if (ok && drafter_) drafter_->commit(pos + T - tapped, tapped, stream_);
     if (ok) {
         const DevTensor *on = need(-1, "output_norm.weight", err), *head = need(-1, "output.weight", err);
         ok = on && head;
@@ -843,6 +849,7 @@ bool NemotronSession::layers(int T, int64_t pos, int logit_rows, std::string& er
             return false;
         }
         kernels::add_scaled(s->x, s->mix, nullptr, (int64_t) T * E, stream_);
+        if (const int j = drafter_ ? drafter_->tap_of(l) : -1; j >= 0) drafter_->tap(j, s->x, 0, T, stream_);
     }
     const DevTensor* on = need(-1, "output_norm.weight", err);
     const DevTensor* head = need(-1, "output.weight", err);
@@ -863,20 +870,6 @@ bool NemotronSession::layers(int T, int64_t pos, int logit_rows, std::string& er
     return ck(cudaGetLastError(), "the forward pass", err);
 }
 
-// The Mamba-2 states and conv histories at `pos`: when the last window's draft was dropped they go back to where its first
-// row left them. A decode window and a prompt chunk both start here, because a reply can end on a dropped draft.
-void NemotronSession::drop_draft(int64_t pos) {
-    if (mtp_ && snap_valid_ && pos == last_pos0_ + 1) {
-        const Geometry& g = g_;
-        const int nm = g.count('M');
-        cudaMemcpyAsync(ssm_state_, ssm_snap_, (size_t) nm * g.ssm_heads * g.ssm_head_dim() * g.ssm_state * sizeof(float),
-                        cudaMemcpyDeviceToDevice, stream_);
-        cudaMemcpyAsync(conv_hist_, conv_snap_, (size_t) nm * std::max(g.ssm_conv - 1, 0) * g.conv_dim() * sizeof(float),
-                        cudaMemcpyDeviceToDevice, stream_);
-    }
-    snap_valid_ = false;
-}
-
 model::Result NemotronSession::decode_window(const model::DecodeRequest& r) {
     if (r.n_tokens <= 0) return {model::Status::Refused, "nemotronh: an empty decode window"};
     if (std::string why = core::penalty_refusal(r); !why.empty()) return {model::Status::Refused, why};
@@ -888,20 +881,23 @@ model::Result NemotronSession::decode_window(const model::DecodeRequest& r) {
         mtp_next_ = 0;
         last_pos0_ = -1;
     }
-    drop_draft(r.pos);
+    rewind_to(r.pos);
     std::string err;
-    snap_rows_ = mtp_ && r.n_tokens >= 2;
+    aside_ = ssm_next_ && r.n_tokens >= 2;
     const bool ran = run(r.tokens, r.n_tokens, r.pos, rows, err);
-    snap_rows_ = false;
+    const bool aside = aside_;
+    aside_ = false;
     if (!ran) return {model::Status::Error, err};
+    if (aside) std::swap(ssm_state_, ssm_next_);
+    rewindable_ = aside;
+    last_pos0_ = r.pos;
+    last_T_ = r.n_tokens;
     if (mtp_) {
         keep_hidden(cur_->x, 0, r.n_tokens, r.pos);
-        last_pos0_ = r.pos;
-        last_T_ = r.n_tokens;
         last_tokens_.assign(r.tokens, r.tokens + r.n_tokens);
-        snap_valid_ = r.n_tokens >= 2;
     }
     if (!head_.draw({rows_, stream_}, r, rows, kMaxWindow, sampling_, pick_, err)) return {model::Status::Error, "nemotronh: " + err};
+    if (drafter_) drafter_->commit(r.pos, r.n_tokens, stream_);   // in the draw's shadow
     // the draw waited for the stream: the window's lookup counts are here
     if (core::ExpertTier* t = model_.tier(); t && !resident_.collect(*t, stream_, err)) return {model::Status::Error, "nemotronh: " + err};
     return {};
@@ -919,7 +915,8 @@ model::Result NemotronSession::prefill_chunk(const model::PrefillRequest& r) {
         mtp_next_ = 0;
         last_pos0_ = -1;
     }
-    drop_draft(r.pos);
+    rewind_to(r.pos);
+    rewindable_ = false;
     std::string err;
     for (int done = 0; done < r.n_tokens;) {
         const int left = r.n_tokens - done;
@@ -928,6 +925,7 @@ model::Result NemotronSession::prefill_chunk(const model::PrefillRequest& r) {
         const int piece = span ? std::min(kPromptSpan, left) : std::min(kMaxWindow, left);
         const bool ok = span ? run_span(r.tokens + done, piece, r.pos + done, err) : run(r.tokens + done, piece, r.pos + done, 1, err);
         if (!ok) return {model::Status::Error, err};
+        if (drafter_ && !span) drafter_->commit(r.pos + done, piece, stream_);
         if (mtp_ && !span && !mtp_prompt(r.tokens + done, piece, r.pos + done, err)) return {model::Status::Error, err};
         done += piece;
         if (r.progress) r.progress(done);

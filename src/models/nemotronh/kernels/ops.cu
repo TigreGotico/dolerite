@@ -55,9 +55,8 @@ __device__ __forceinline__ void cp_wait() { asm volatile("cp.async.wait_group 0;
 // neighbouring words (state order would put them all in one bank).
 template <int TPP>
 __global__ void k_ssd_scan(const float* __restrict__ xbc, const float* __restrict__ dt_raw, int ld_dt, const float* __restrict__ A,
-                           const float* __restrict__ D, const float* __restrict__ dt_bias, float* __restrict__ state,
-                           float* __restrict__ y, int T, int H, int P, int G, int N, float* __restrict__ snap, int snap_row,
-                           int stage, int pp) {
+                           const float* __restrict__ D, const float* __restrict__ dt_bias, const float* state,
+                           float* next, float* __restrict__ y, int T, int H, int P, int G, int N, int stage, int pp) {
     extern __shared__ float sh[];
     const int row_floats = P + 2 * N + 1;   // x [P], B [N], C [N], dt
     const int h = blockIdx.x, tid = threadIdx.x;
@@ -107,15 +106,11 @@ __global__ void k_ssd_scan(const float* __restrict__ xbc, const float* __restric
 #pragma unroll
             for (int o = TPP / 2; o > 0; o >>= 1) acc += __shfl_xor_sync(0xffffffffu, acc, o);
             if (live && part == 0) y[(size_t) t * HP + h * P + p] = fmaf(d, xp, acc);
-            if (live && snap && t == snap_row) {
-#pragma unroll
-                for (int j = 0; j < 8; ++j) reinterpret_cast<float4*>(snap + at)[j] = s.v[j];
-            }
         }
     }
     if (live) {
 #pragma unroll
-        for (int j = 0; j < 8; ++j) reinterpret_cast<float4*>(state + at)[j] = s.v[j];
+        for (int j = 0; j < 8; ++j) reinterpret_cast<float4*>(next + at)[j] = s.v[j];
     }
 }
 
@@ -225,8 +220,9 @@ void conv_hist_update(float* hist, const float* in, int ld, int T, int C, int K,
 }
 
 void ssd_scan(const float* xbc, const float* dt_raw, int ld_dt, const float* A, const float* D, const float* dt_bias, float* state,
-              float* y, int T, int H, int P, int G, int N, cudaStream_t stream, float* snap, int snap_row) {
+              float* y, int T, int H, int P, int G, int N, cudaStream_t stream, float* next) {
     if (T <= 0) return;
+    if (!next) next = state;
     const int tpp = N / 32;
     // 32 channels a block: with a whole head a block, the card's SMs outnumber the blocks
     const int pp = std::min(P, 32);
@@ -237,7 +233,7 @@ void ssd_scan(const float* xbc, const float* dt_raw, int ld_dt, const float* A, 
     const int stage = (int) std::max<size_t>(1, std::min<size_t>(16, 48 * 1024 / (2 * row_bytes)));
     const size_t smem = 2 * stage * row_bytes;
     switch (tpp) {
-#define SSD_CASE(K) case K: k_ssd_scan<K><<<grid, threads, smem, stream>>>(xbc, dt_raw, ld_dt, A, D, dt_bias, state, y, T, H, P, G, N, snap, snap_row, stage, pp); break;
+#define SSD_CASE(K) case K: k_ssd_scan<K><<<grid, threads, smem, stream>>>(xbc, dt_raw, ld_dt, A, D, dt_bias, state, next, y, T, H, P, G, N, stage, pp); break;
         SSD_CASE(1) SSD_CASE(2) SSD_CASE(4) SSD_CASE(8) SSD_CASE(16) SSD_CASE(32)
 #undef SSD_CASE
         default: break;   // the session checked N at the open
