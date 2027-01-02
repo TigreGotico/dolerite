@@ -4,7 +4,7 @@
 <!-- agent-hint
 covers: what Dolerite is, how to build and run it, which models it runs
 source: CMakePresets.json, data/flags.toml, cmake/models.cmake, benchmarks/results/speed-rtx5090.json
-generated: the speed figure's alt text, by docs/img/speed_table.py
+generated: the alt texts of the speed figures, by docs/img/speed_table.py
 verify: python3 tools/check_docs.py README.md && python3 docs/img/speed_table.py --check
 see: docs/index.md
 -->
@@ -22,10 +22,12 @@ Basalt's authors do not support this fork. Report a problem in
 
 The program, its commands, the `.basalt` file format and its extension keep Basalt's names.
 
-![Write speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 21 of 27 cases, llama.cpp in 6.](docs/img/speed-write.png)
+![Write speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 23 of 28 cases, llama.cpp in 5.](docs/img/speed-write.png)
+
+![Read speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 25 of 28 cases, llama.cpp in 3.](docs/img/speed-read.png)
 
 Some rows compare different file types, and some models are Basalt's, measured with Basalt or Dolerite.
-[Benchmarks](docs/benchmarks.md) gives each file, the method, the read speed and each number.
+[Benchmarks](docs/benchmarks.md) gives each file, the method and each number.
 
 ## Requirements
 

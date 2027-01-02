@@ -30,7 +30,7 @@ Xing4.1 has 45 layers, 128 heads of MLA attention, a lightning indexer that sele
 | [zephel01 32G128G GGUF](https://huggingface.co/zephel01/Xing4.1-Flash-GGUF) | IQ3_XXS (3.06) | 116.8 GB | not measured | not measured | 0.255 | Made for 128 GB of RAM (its maker). Not run by us. |
 | [wsjwong IQ3_XXS GGUF](https://huggingface.co/wsjwong/Xing4.1-Flash-IQ3_XXS-GGUF) | IQ3_XXS (3.06) | 113.2 GB | not measured | not measured | 0.275 | About equal to the file above (measured by zephel01). Not run by us. |
 | [zephel01 32G96G GGUF](https://huggingface.co/zephel01/Xing4.1-Flash-GGUF) | IQ2_XS (2.31) | 91.4 GB | not measured | not measured | 0.695 | Made for 96 GB of RAM (its maker). Not run by us. |
-| IQ2_XS GGUF | IQ2_XS (2.31) | 87.8 GB | 26 | 658 | not measured | Our own 2-bit quantization, not published. We ran it. In our patched llama.cpp it scored 68 out of 100 on 160 of our questions, and 36 answers were cut off: a low score. Other weights: Q8_0 (8.5). |
+| IQ2_XS GGUF | IQ2_XS (2.31) | 87.8 GB | 33 | 1,397 | not measured | Our own 2-bit quantization, not published. We ran it, and the speeds are with `--vram-reserve-mib 400`. In our patched llama.cpp it scored 68 out of 100 on 160 of our questions, and 36 answers were cut off: a low score. Other weights: Q8_0 (8.5). |
 | Other GGUF types | gate and up: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q2_0, Q2_K, Q3_K, Q4_K, Q5_0, Q5_K, Q6_K, Q8_0, MXFP4, NVFP4, MXFP8; down: these, IQ4_NL and Q5_1 | not recorded | not measured | not measured | not measured | The engine has expert kernels for these types, but not for every pair of them. This table has no measurement for the others. |
 
 Measured by us on an RTX 5090 with 96 GB of RAM, in Dolerite (or in Basalt, which it is forked from) unless the cell names another engine. Write and read speeds are for one request. KLD is the distance from an 8-bit conversion, measured by zephel01: lower is closer.
@@ -72,6 +72,12 @@ To set an alias and a port, save this as `basalt_config.json` in the repository 
 ```sh
 bin/basalt serve --config basalt_config.json
 ```
+
+A smaller `--vram-reserve-mib` can make the reply faster. On an RTX 5090 with 96 GB of RAM, `--vram-reserve-mib 400` wrote 32.7
+tokens per second and read 1,397, against 31.8 and 1,402 with the default of 1 GiB: the reply is a little faster and the
+prompt is read about as fast. The engine leaves the reserve free when it gives card
+memory to experts. If the experts' memory cannot be allocated, the engine adds 512 MiB to the reserve and tries again,
+up to 8 times, and then the load fails.
 
 The card holds the dense tensors and as many experts as fit. When RAM has room for
 every expert, it holds them all in locked memory, the card holds copies of the most used ones, and the PCIe bus brings the
