@@ -1,5 +1,9 @@
 # Community runs
 
+This is the community table of [Basalt](https://github.com/jesdga95/basalt). Dolerite has no table of its own, and the
+workflows that check and publish a run are disabled in this repository. A pull request with a run here changes no table.
+Send a run that you measured with Basalt to Basalt's repository. The text below is Basalt's.
+
 [basaltllm.com/community](https://basaltllm.com/community/) lists benchmark runs submitted by users, all taken with the same preset so the rows compare. Each run is one file, `docs/community/runs/<model>/<id>.json`, and the preset all of them share is `docs/community/preset.json`. When a run lands on `main`, an action copies the files into the table the page reads, so a merged run shows up within minutes.
 
 ## Add your run

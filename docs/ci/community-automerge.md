@@ -1,5 +1,7 @@
 # Community benchmark auto-merge and /review
 
+These workflows are disabled in Dolerite. This page describes how Basalt uses them.
+
 Two workflows (community auto-merge and the `/review` comment) call OpenAI-compatible models through `tools/llm_review.py` (urllib, no dependencies).
 
 ## Community auto-merge

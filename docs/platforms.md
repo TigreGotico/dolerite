@@ -22,6 +22,9 @@ environment and installs a Python 3.12-3.14 where there is none.
 
 ## Release archives
 
+Dolerite has no releases: [build from source](quickstart.md). This section describes the archives of Basalt's releases,
+which do not hold Dolerite's changes.
+
 Each release carries `basalt-vX.Y.Z-linux-x64.tar.gz`, `basalt-vX.Y.Z-linux-arm64.tar.gz` (the DGX Spark's, built for 12.1),
 `basalt-vX.Y.Z-windows-x64.zip` and `basalt-vX.Y.Z-windows-arm64.zip` (the RTX Spark's, likewise built for 12.1):
 `bin/` (`basalt`, `basalt-bench`, `basalt-device`, `basalt-vision`), `serve/`, `tools/` (what the server imports), `data/`,
@@ -127,7 +130,7 @@ OS code lives only behind the platform layer: [platform code](architecture/platf
 ## FFmpeg for video
 
 Video input loads FFmpeg's shared libraries at run time (libavformat, libavcodec, libavutil and libswscale of release 6, 7, 8 or 9;
-the release archives do not include them). It never runs `ffmpeg`, so an `ffmpeg` executable on `PATH` does not enable video. Linux: the distribution's runtime packages (`libavformat62` and its siblings on Ubuntu 26.04, `libavformat60`
+Basalt's release archives do not include them). It never runs `ffmpeg`, so an `ffmpeg` executable on `PATH` does not enable video. Linux: the distribution's runtime packages (`libavformat62` and its siblings on Ubuntu 26.04, `libavformat60`
 on 24.04), found by the system loader. Windows: a shared FFmpeg build (`avformat-62.dll` for 8, `avformat-63.dll` for 9, and the rest, from gyan.dev or BtbN) beside
 `basalt.exe` or in a `PATH` directory; the current directory is never searched. The gyan.dev essentials and full zips ship a static
 `ffmpeg.exe` with no DLLs, so `ffmpeg -version` works while `basalt doctor` still reports no FFmpeg libraries found; an installer
@@ -139,7 +142,7 @@ frames decode on the CPU.
 
 ## WSL2
 
-The Linux archive runs under WSL2 on the Windows driver's CUDA libraries (`/usr/lib/wsl/lib`, which forwards to the driver store
+The Linux build runs under WSL2 on the Windows driver's CUDA libraries (`/usr/lib/wsl/lib`, which forwards to the driver store
 under `/usr/lib/wsl/drivers/`).
 
 - A Linux NVIDIA driver package inside the distribution (Ubuntu's `libnvidia-compute-*`, which a CUDA meta-package or unattended
@@ -199,7 +202,7 @@ export LD_LIBRARY_PATH="$(dirname "$(ls /usr/lib/wsl/drivers/nv_dispi.inf_amd64_
   `vram-reserve-mib` for reproducible output.
 - Quality is not measured on Windows, and there are no headline benchmark numbers for it. Report Windows problems as issues labelled `windows`.
 - CI has no card, so it never runs a `gpu`-labelled test and sees none of the ones that fail everywhere. On the Windows-on-Arm machine
-  the archive is built for, the CPU suite passes in full, and the GPU suite's failures are these: three tests weigh output against
+  that Basalt's archive is built for, the CPU suite passes in full, and the GPU suite's failures are these: three tests weigh output against
   hashes recorded on another machine from inputs drawn with `std::normal_distribution`, whose numbers belong to the standard
   library, and `prefill_mmq_mxfp4_test`'s gate/up check on IQ2_XS and IQ2_S sits at 1.5e-5 against its 1e-5 tolerance; neither is
   re-recorded or retuned from one machine. `gqa_attn_parity`'s frozen hashes have a set for each library's draws and take the MSVC

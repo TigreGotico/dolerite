@@ -6,8 +6,8 @@ capability. x86-64 with 12.0 is the default and is described in [platforms](plat
 
 ## Building
 
-Each release carries a `linux-arm64` and a `windows-arm64` archive, both built for 12.1
-([release archives](platforms.md#release-archives)); to build from source:
+Dolerite has no release archives. Basalt's releases carry a `linux-arm64` and a `windows-arm64` archive, both built for 12.1
+([release archives](platforms.md#release-archives)), without Dolerite's changes. To build from source:
 
 Linux needs CUDA 13, GCC 13+, CMake 3.24+ and Ninja, as on x86.
 

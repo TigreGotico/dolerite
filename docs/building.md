@@ -20,7 +20,7 @@ where to get it:
 `CMakePresets.json` needs CMake 3.30 or newer (it picks the host's preset file under `cmake/presets/`); a configure by hand
 needs 3.24.
 
-To compare a source build with an archive, check the `basalt: nvcc` line at configure time against the archive's
+To compare a source build with an archive of Basalt, check the `basalt: nvcc` line at configure time against the archive's
 `cuda_version` in the [release manifest](release-manifest.md). The toolkit can differ by platform.
 
 For example, the decode window products convert FP4 (E2M1) and FP8 (E4M3) to BF16 directly with CUDA 13.2 or newer

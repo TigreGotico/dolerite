@@ -1,5 +1,7 @@
 # Release manifest
 
+Dolerite has no releases, thus it has no release manifest. This page describes the manifest of Basalt's releases.
+
 Every release carries `release.json`, a manifest of what was built, and `release.json.minisig`, its [minisign](https://jedisct1.github.io/minisign/)
 signature. A script or program that downloads Basalt can check the signature first and the SHA-256 of each archive
 against the manifest second, so a file that was swapped on the release page or in transit is refused.

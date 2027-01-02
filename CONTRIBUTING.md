@@ -2,6 +2,9 @@
 
 Basalt is a local inference engine for NVIDIA Blackwell GPUs. Every rule below exists to keep its models fast and correct on that one target.
 
+This is Basalt's rulebook. Dolerite follows it with the exceptions in [AGENTS.md](AGENTS.md): a pull request goes to
+`dev` of `TigreGotico/dolerite`, there are no releases, and the community table and its workflows are Basalt's.
+
 ## Scope
 
 - **CUDA on Blackwell only: sm_120, and sm_121 on the integrated Blackwell of an Arm64 machine.** No ROCm/HIP, no AMD, no Intel/SYCL/oneAPI, no Apple/Metal, no CPU-only main path (a CPU fallback is fine where the GPU path is the default, like the experts held in RAM or `--vision cpu`). The main card is this build's Blackwell, sm_120 or sm_121 on Arm64, and split and tensor need every card the same; an older NVIDIA card (Ada, Ampere, Hopper and earlier) is accepted only in a role that computes no model layers, which is the peer card holding experts or the `--vision` sidecar encoder. Each of those roles is a build option off by default that adds its own cubins and leaves the Blackwell path unchanged (`-DPEER_ADA=ON` is the shipped example). No compatibility layers or `#if` branches for anything else, and pull requests adding a non-CUDA backend will be closed.
@@ -56,8 +59,8 @@ Basalt is a local inference engine for NVIDIA Blackwell GPUs. Every rule below e
 - Ported or adapted work keeps its original authors as `Co-Authored-By` lines.
 - Never amend or force-push shared branches; add new commits.
 - Before opening a PR, search open PRs and issues for the same change. If one already covers it, contribute there or coordinate before opening another.
-- **At most 5 open PRs per author.** A PR opened, reopened or marked ready while its author already has 5 other open PRs (drafts included) is closed automatically; reopen it once some of the others are merged or closed. Community benchmark PRs do not count against this.
-- **Stale labels close a PR.** A PR that has carried `rebase-needed` or `needs-evidence` for 3 days with no new commit is closed automatically. Rebase it or add the evidence, then reopen it.
+- **At most 5 open PRs per author.** A PR opened, reopened or marked ready while its author already has 5 other open PRs (drafts included) is closed automatically; reopen it once some of the others are merged or closed. Community benchmark PRs do not count against this. This limit does not run in Dolerite.
+- **Stale labels close a PR.** A PR that has carried `rebase-needed` or `needs-evidence` for 3 days with no new commit is closed automatically. Rebase it or add the evidence, then reopen it. This rule does not run in Dolerite.
 - **What CI builds.** `tools/ci_plan.py` reads the changed files and the CMake files and picks the builds; the quick checks and the Python tests always run. Server, UI, Python tool and docs changes build nothing. A change to one model's own files builds that model alone on Linux and Windows x64. Shared engine code (a file a shared library compiles, or one that CMake does not explain) builds the whole engine on those two, and a CPU kernel, platform code or CMake change adds the two Arm64 builds. A draft builds nothing, and `ci-ok` fails on it while builds were held back (the `full-ci` label counts); they run once it is marked ready. A draft that needs no build stays green. The `full-ci` label builds everything, again on every push while it is set; after adding it to an open PR, re-run its latest `ci` run. Pushes to main, the nightly run and a manual `ci` run (`gh workflow run ci.yml --ref <branch>`) build everything: the four full builds and each model alone on Linux x64. `ci-ok` is the required check.
 - No notes, scratch files or generated reports in the repo.
 - Docs: no file over 300 lines; split a longer topic into a folder of files; keep docs short, stateless and free of duplication. Web UI text uses proper casing ("Basalt") and no em dashes.
@@ -68,7 +71,8 @@ Basalt is a local inference engine for NVIDIA Blackwell GPUs. Every rule below e
 
 ## Other ways to help
 
-- Cannot contribute code? Add a benchmark run from your hardware to the community table (details in [community runs](docs/community.md)):
+- Cannot contribute code? Add a benchmark run from your hardware to Basalt's community table, in Basalt's repository
+  (details in [community runs](docs/community.md)):
   1. Run `basalt-bench --community --model PACK --submitter YourName`. It writes the row to its own file under `docs/community/runs/` ([building](docs/building.md)).
   2. Review the file. After a hand edit, format and check it with `python3 tools/check_benchmarks.py --fix docs/community`.
   3. Commit the new or changed file.
