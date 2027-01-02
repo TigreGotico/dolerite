@@ -123,23 +123,18 @@
   },
   {
    "label": "MiniMax M3.1 Flash, 3 bit",
-   "dolerite": 416,
+   "dolerite": 193,
    "llama_cpp": 263
-  },
-  {
-   "label": "Amazon Ergo 1.1T, 2 bit",
-   "dolerite": 330,
-   "llama_cpp": 102
-  },
-  {
-   "label": "GLM-5.4 754B, 2 bit",
-   "dolerite": 99,
-   "llama_cpp": 91
   },
   {
    "label": "Ling 3.3 Flash 560B, 3 bit",
    "dolerite": 54,
    "llama_cpp": 428
+  },
+  {
+   "label": "GLM-5.4 754B, 2 bit",
+   "dolerite": 29,
+   "llama_cpp": 91
   }
  ]
 }

@@ -9,9 +9,10 @@ see: quickstart.md
 
 Dolerite runs large language models on your own NVIDIA Blackwell GPU. It is a fork of Basalt that runs more models.
 
-![Write speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 23 of 28 cases, llama.cpp in 5.](img/speed-write.png)
+![Write speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 22 of 27 cases, llama.cpp in 5.](img/speed-write.png)
 
 Some rows compare different file types, and some models are Basalt's, measured with Basalt or Dolerite.
+Step 3.7 Flash writes faster only with a [memory reserve that is smaller than the default](models/step-3-7-flash.md).
 [Benchmarks](benchmarks.md) gives each file.
 
 ## Quickstart

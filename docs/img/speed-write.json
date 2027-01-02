@@ -132,11 +132,6 @@
    "llama_cpp": 9.0
   },
   {
-   "label": "Amazon Ergo 1.1T, 2 bit",
-   "dolerite": 3.3,
-   "llama_cpp": 3.0
-  },
-  {
    "label": "GLM-5.4 754B, 2 bit",
    "dolerite": 2.3,
    "llama_cpp": 1.6

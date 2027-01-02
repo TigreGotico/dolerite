@@ -1,7 +1,7 @@
 {
  "hardware": "NVIDIA RTX 5090 (32 GB), 96 GB RAM",
  "unit": "tokens per second",
- "method": "One user. write: mean of the second run of a code, a prose and a Portuguese prompt, 1,000 tokens each unless a note says otherwise. read: one prompt of about 15,000 tokens. Each engine has its best settings, with a drafter where the model has one.",
+ "method": "One user. write: mean of the second run of a code, a prose and a Portuguese prompt, up to 1,000 tokens each unless a note says otherwise. read: one prompt of about 15,000 tokens. Each engine has its best settings, with a drafter where the model has one.",
  "builds": "Dolerite development builds; models that Dolerite takes unchanged from Basalt were measured with Basalt 0.11.0 or with Dolerite",
  "rows": [
   {
@@ -373,7 +373,7 @@
    "dolerite": {
     "file": "IQ3_XXS",
     "write": 7.9,
-    "read": 416
+    "read": 193
    },
    "llama_cpp": {
     "file": "IQ3_XXS",
@@ -382,27 +382,12 @@
    }
   },
   {
-   "model": "Amazon Ergo 1.1T",
-   "bits": 2,
-   "dolerite": {
-    "file": "IQ2_XXS",
-    "write": 3.3,
-    "read": 330
-   },
-   "llama_cpp": {
-    "file": "IQ2_XXS",
-    "write": 3.0,
-    "read": 102
-   },
-   "note": "each engine wrote 250 tokens for each prompt."
-  },
-  {
    "model": "GLM-5.4 754B",
    "bits": 2,
    "dolerite": {
     "file": "IQ2_M",
     "write": 2.3,
-    "read": 99
+    "read": 29
    },
    "llama_cpp": {
     "file": "IQ2_M",

@@ -22,10 +22,10 @@ Architecture id `gqamoe`, file architecture `ergo`. What it supports next to the
 <!-- files:begin -->
 **Short answer:** Take the `IQ2_XXS` GGUF, the only file that we ran. With 96 GB of RAM it wrote 3 tokens/s in our test.
 
-| File | Experts (bits per weight) | Size | Write, tokens/s | Read, tokens/s | Use it when |
-| --- | --- | --- | --- | --- | --- |
-| Ergo-IQ2_XXS-onecard GGUF | IQ2_XXS (2.06) | 285 GB | 3 | 330 | You want to run this model on one card. It is very slow. |
-| Other GGUF types | gate and up: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q2_0, Q2_K, Q3_K, Q4_K, Q5_0, Q5_K, Q6_K, Q8_0, MXFP4, NVFP4, MXFP8; down: these, IQ4_NL and Q5_1 | not recorded | not measured | not measured | The engine has expert kernels for these types, but not for every pair of them. This table has no measurement for the others. |
+| File | Experts (bits per weight) | Size | Write, tokens/s | Use it when |
+| --- | --- | --- | --- | --- |
+| Ergo-IQ2_XXS-onecard GGUF | IQ2_XXS (2.06) | 285 GB | 3 | You want to run this model on one card. It is very slow. |
+| Other GGUF types | gate and up: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q2_0, Q2_K, Q3_K, Q4_K, Q5_0, Q5_K, Q6_K, Q8_0, MXFP4, NVFP4, MXFP8; down: these, IQ4_NL and Q5_1 | not recorded | not measured | The engine has expert kernels for these types, but not for every pair of them. This table has no measurement for the others. |
 
 Measured by us on an RTX 5090 with 96 GB of RAM, in Dolerite (or in Basalt, which it is forked from) unless the cell names another engine. Write and read speeds are for one request.
 <!-- files:end -->

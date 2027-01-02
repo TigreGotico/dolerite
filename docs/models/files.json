@@ -64,7 +64,6 @@
     "type": "IQ2_XXS",
     "speed": {
      "write": 3.3,
-     "read": 330,
      "engine": "dolerite",
      "hardware": "RTX 5090, 96 GB RAM"
     },
@@ -224,7 +223,7 @@
     "gb": 268.5,
     "speed": {
      "write": 2.3,
-     "read": 99,
+     "read": 29,
      "engine": "dolerite",
      "hardware": "RTX 5090, 96 GB RAM"
     },
@@ -357,7 +356,7 @@
     "type": "IQ3_XXS",
     "speed": {
      "write": 7.9,
-     "read": 416,
+     "read": 193,
      "engine": "dolerite",
      "hardware": "RTX 5090, 96 GB RAM"
     },
@@ -958,8 +957,8 @@
     "type": "IQ2_XXS / Q2_K down",
     "gb": 182.5,
     "speed": {
-     "write": 10.7,
-     "read": 441,
+     "write": 10.9,
+     "read": 223,
      "engine": "dolerite",
      "hardware": "RTX 5090, 96 GB RAM"
     },
