@@ -44,6 +44,9 @@ dropped draft goes back to, bit for bit (`nemotronh_ops_parity`). Two rows in on
 with two columns, whose sums are the same per column, and the experts the tier places where it likes, so drafted
 output equals plain output where the placement does; the three short prompts below gave the same greedy text.
 
+A DFlash 2 window has up to 8 rows. With every expert on the card it gave the same greedy text as plain decoding after
+prompts of 201, 4,060, 15,190 and 30,697 tokens.
+
 ## Against the reference
 
 `basalt-bench --quality` has no reference stored for this model. Against an F32 forward of NVIDIA's NVFP4 checkpoint
