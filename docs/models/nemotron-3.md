@@ -42,7 +42,7 @@ What the file types and bits mean: [choosing a file](../choosing-a-file.md).
 <!-- nemotron-speed:begin -->
 Output tokens per second of the Cascade 3 30B NVFP4 file, on an RTX 5090 at 600 W.
 
-One greedy request of 300 output tokens (temperature 0) after a long prompt, sent twice; the second reply is timed at the client, from its first token to its last. Default settings, 32,768 tokens of context, one other program on the card. The prompts of llama.cpp are one token longer.
+One greedy request of 300 output tokens (temperature 0) after a long prompt, sent twice; the second reply is timed at the client, from its first token to its last. Default settings, 32,768 tokens of context, no other program on the card. The prompts of llama.cpp are one token longer.
 
 | Prompt tokens | Dolerite | llama.cpp, Q8_0 with Q4_0 experts | llama.cpp, Q4_0 |
 | ---: | ---: | ---: | ---: |

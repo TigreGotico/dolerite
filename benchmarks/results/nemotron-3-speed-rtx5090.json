@@ -3,7 +3,7 @@
  "hardware": "an RTX 5090 at 600 W",
  "unit": "output tokens per second",
  "by_prompt": {
-  "method": "One greedy request of 300 output tokens (temperature 0) after a long prompt, sent twice; the second reply is timed at the client, from its first token to its last. Default settings, 32,768 tokens of context, one other program on the card. The prompts of llama.cpp are one token longer.",
+  "method": "One greedy request of 300 output tokens (temperature 0) after a long prompt, sent twice; the second reply is timed at the client, from its first token to its last. Default settings, 32,768 tokens of context, no other program on the card. The prompts of llama.cpp are one token longer.",
   "prompt_tokens": [201, 4060, 15190, 30697],
   "columns": [
    {"name": "Dolerite", "revision": "6380caa78", "flags": "--spec 0",
