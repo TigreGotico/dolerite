@@ -56,7 +56,7 @@ def byte_vocab(g) -> None:
     g.add("tokenizer.chat_template", "{% for m in messages %}<|im_start|>{{m.role}}\n{{m.content}}<|im_end|>\n{% endfor %}")
 
 
-def build(out, experts_n: int = 96, seed: int = 13, heads: int = NH, attn_gain: float = 1.0) -> None:
+def build(out, experts_n: int = 96, seed: int = 13, attn_gain: float = 1.0) -> None:
     NE = experts_n
     rng = np.random.default_rng(seed)
     g = GGUFWriter()
@@ -75,7 +75,7 @@ def build(out, experts_n: int = 96, seed: int = 13, heads: int = NH, attn_gain: 
     g.add("general.name", "Tiny Nemotron")
     g.add("general.license", "apache-2.0")
     for k, v in (("block_count", len(KINDS)), ("context_length", 4096), ("embedding_length", E),
-                 ("attention.head_count", heads), ("attention.key_length", HD), ("attention.value_length", HD),
+                 ("attention.head_count", NH), ("attention.key_length", HD), ("attention.value_length", HD),
                  ("ssm.conv_kernel", CONV), ("ssm.state_size", STATE), ("ssm.group_count", GROUPS), ("ssm.inner_size", INNER),
                  ("ssm.time_step_rank", RANK), ("expert_count", NE), ("expert_used_count", USED), ("expert_shared_count", 1),
                  ("expert_feed_forward_length", FFE), ("expert_shared_feed_forward_length", FF), ("moe_latent_size", W), ("vocab_size", V)):
@@ -103,10 +103,10 @@ def build(out, experts_n: int = 96, seed: int = 13, heads: int = NH, attn_gain: 
             put(b + "ssm_norm.weight", 1.0 + 0.1 * rng.standard_normal((GROUPS, INNER // GROUPS)))
             mat(b + "ssm_out.weight", E, INNER)
         elif k == "*":
-            mat(b + "attn_q.weight", heads * HD, E, std=attn_gain * E ** -0.5, t="Q8_0")
+            mat(b + "attn_q.weight", NH * HD, E, std=attn_gain * E ** -0.5, t="Q8_0")
             mat(b + "attn_k.weight", NKV * HD, E, std=attn_gain * E ** -0.5)
             mat(b + "attn_v.weight", NKV * HD, E)
-            mat(b + "attn_output.weight", E, heads * HD)
+            mat(b + "attn_output.weight", E, NH * HD)
         elif k == "-":
             mat(b + "ffn_up.weight", FF, E)
             mat(b + "ffn_down.weight", E, FF)

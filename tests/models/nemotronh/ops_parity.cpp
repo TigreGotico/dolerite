@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <numeric>
 #include <random>
 #include <vector>
 
@@ -168,8 +170,8 @@ void check_norm() {
     for (float* p : {dy, dz, dw, dout}) cudaFree(p);
 }
 
-// `tensor`: the prompt chunk's kernel on the fp16 tensor cores (fp16 queries and probabilities) in place of the decode's.
-void check_attn(bool tensor, int T, int64_t pos0) {
+// `prompt`: the prompt chunk's kernel in place of the decode's chunks and merge.
+void check_attn(bool prompt, int T, int64_t pos0) {
     const int NH = 32, NKV = 2, HD = 128;
     const int64_t cells = pos0 + T;
     auto q = rnd((size_t) T * NH * HD), k = rnd((size_t) cells * NKV * HD), v = rnd((size_t) cells * NKV * HD);
@@ -178,10 +180,23 @@ void check_attn(bool tensor, int T, int64_t pos0) {
     cudaMalloc((void**) &vc, (size_t) cells * NKV * HD * 2);
     float *dk = dev(k), *dv = dev(v), *dq = dev(q), *dout = dev(std::vector<float>((size_t) T * NH * HD));
     kv_write(dk, dv, kc, vc, 0, (int) cells, NKV, HD, nullptr);   // every cell, the window's own included
-    if (tensor)
+    if (prompt) {
         basalt::kernels::attn128_prompt({dq, pos0, nullptr, {NH, NKV}, {kc, vc, cells, NKV * HD * 2}, dout}, T, nullptr);
-    else
-        attn128(dq, kc, vc, dout, pos0, T, NH, NKV, nullptr);
+    } else {
+        std::vector<int32_t> at((size_t) T);
+        std::iota(at.begin(), at.end(), (int32_t) pos0);
+        int32_t* dat;
+        cudaMalloc((void**) &dat, (size_t) T * 4);
+        cudaMemcpy(dat, at.data(), (size_t) T * 4, cudaMemcpyHostToDevice);
+        float* scr;
+        cudaMalloc((void**) &scr, basalt::kernels::attn128_scratch_floats(T, NH) * 4);
+        basalt::kernels::Attn128Segs kv;
+        kv.c[0] = {kc, vc, cells, NKV * HD * 2};
+        basalt::kernels::attn128_chunks(dq, dat, {NH, NKV}, kv, cells, scr, T, nullptr);
+        basalt::kernels::attn128_merge({dat, nullptr, {NH, NKV}, scr, dout, nullptr}, T, nullptr);
+        cudaFree(dat);
+        cudaFree(scr);
+    }
     std::vector<double> ref((size_t) T * NH * HD);
     auto h16 = [](float x) { return (double) __half2float(__float2half(x)); };
     for (int t = 0; t < T; ++t)
@@ -205,11 +220,44 @@ void check_attn(bool tensor, int T, int64_t pos0) {
             }
         }
     char what[96];
-    std::snprintf(what, sizeof what, "attn128%s 32 heads / 2 KV, %d rows from cell %d", tensor ? " prompt" : "", T, (int) pos0);
-    report(what, host(dout, ref.size()), ref, tensor ? 1e-3 : 1e-4);
+    std::snprintf(what, sizeof what, "attn128 %s 32 heads / 2 KV, %d rows from cell %d", prompt ? "prompt" : "decode", T, (int) pos0);
+    report(what, host(dout, ref.size()), ref, 1e-3);
     for (float* p : {dk, dv, dq, dout}) cudaFree(p);
     cudaFree(kc);
     cudaFree(vc);
+}
+
+// A decode row's bits do not depend on the other rows of its window.
+void check_attn_window(int64_t pos0) {
+    const int NH = 32, NKV = 2, HD = 128, T = 8;
+    const int64_t cells = pos0 + T;
+    auto q = rnd((size_t) T * NH * HD), k = rnd((size_t) cells * NKV * HD);
+    uint16_t* kc;
+    cudaMalloc((void**) &kc, (size_t) cells * NKV * HD * 2);
+    float *dk = dev(k), *dq = dev(q), *dout = dev(std::vector<float>((size_t) T * NH * HD)), *scr;
+    kv_write(dk, dk, kc, kc, 0, (int) cells, NKV, HD, nullptr);
+    std::vector<int32_t> at((size_t) T);
+    std::iota(at.begin(), at.end(), (int32_t) pos0);
+    int32_t* dat;
+    cudaMalloc((void**) &dat, (size_t) T * 4);
+    cudaMemcpy(dat, at.data(), (size_t) T * 4, cudaMemcpyHostToDevice);
+    cudaMalloc((void**) &scr, basalt::kernels::attn128_scratch_floats(T, NH) * 4);
+    basalt::kernels::Attn128Segs kv;
+    kv.c[0] = {kc, kc, cells, NKV * HD * 2};
+    auto run = [&](int row, int n) {
+        basalt::kernels::attn128_chunks(dq + (size_t) row * NH * HD, dat + row, {NH, NKV}, kv, pos0 + row + n, scr, n, nullptr);
+        basalt::kernels::attn128_merge({dat + row, nullptr, {NH, NKV}, scr, dout + (size_t) row * NH * HD, nullptr}, n, nullptr);
+    };
+    run(0, T);
+    const auto whole = host(dout, (size_t) T * NH * HD);
+    for (int t = 0; t < T; ++t) run(t, 1);
+    const auto single = host(dout, whole.size());
+    const bool same = !std::memcmp(single.data(), whole.data(), whole.size() * 4);
+    std::printf("%-44s %s\n", "attn128 decode: 8 rows and one by one", same ? "ok" : "FAIL");
+    failures += !same;
+    for (float* p : {dk, dq, dout, scr}) cudaFree(p);
+    cudaFree(dat);
+    cudaFree(kc);
 }
 
 void check_relu2_and_sum() {
@@ -387,6 +435,8 @@ int main() {
     check_scan(20, 16, 8, 256);
     check_norm();
     check_attn(false, 3, 37);
+    check_attn(false, 8, 4000);   // rows of many chunks
+    check_attn_window(5000);
     check_attn(true, 16, 0);
     check_attn(true, 67, 37);
     check_attn(true, 512, 1500);

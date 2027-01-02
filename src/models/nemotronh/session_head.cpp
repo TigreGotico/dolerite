@@ -18,6 +18,14 @@
 
 namespace basalt::models::nemotronh {
 
+uint64_t state_bytes(const Geometry& g, uint64_t context) {
+    const uint64_t nm = (uint64_t) g.count('M'), na = (uint64_t) g.count('*');
+    const uint64_t ssm = nm * (uint64_t) g.ssm_heads * g.ssm_head_dim() * g.ssm_state * sizeof(float);
+    const uint64_t conv = nm * (uint64_t) std::max(g.ssm_conv - 1, 0) * g.conv_dim() * sizeof(float);
+    const uint64_t kv = na * 2ull * context * (uint64_t) g.n_head_kv * g.head_dim * sizeof(uint16_t);
+    return ssm + conv + kv;
+}
+
 // Whether this window's MoE layers run with every expert on the card, and the log's word of it.
 void NemotronSession::begin_moe() {
     core::ExpertTier* tier = model_.tier();
