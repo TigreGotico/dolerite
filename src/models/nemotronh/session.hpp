@@ -123,7 +123,8 @@ private:
     std::unique_ptr<Scratch> s_;
     Scratch* cur_ = nullptr;         // the pass's buffers: s_, or the prompt chunk's
     bool wide_ = false;              // the pass is a prompt chunk: its products are MMQ
-    bool prompt_attn_ = false;       // the pack's head counts suit the prompt's attention kernel
+    int32_t* attn_pos_ = nullptr;    // 0, 1, .. context - 1
+    float* attn_scr_ = nullptr;      // a window's attention chunks
     int chunk_ = kPromptChunk;       // the rows of one prompt chunk
     // the prompt path (open when the pack's formats have MMQ products)
     std::unique_ptr<Scratch> ws_;

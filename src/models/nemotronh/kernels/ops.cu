@@ -2,8 +2,7 @@
 //
 // The selective scan keeps a head's state in registers for the whole window: a block per head, a thread per (p, 32 of
 // the N state columns), the token's B, C and x shared, and the read of S C summed across the threads of one p by warp
-// shuffles. The attention is a block per (row, head): each warp walks its share of the cells with an online softmax over
-// the 128 values (four per lane), and the warps' partial sums are merged at the end.
+// shuffles.
 #include "models/nemotronh/kernels/ops.hpp"
 
 #include <cuda_fp16.h>
@@ -148,57 +147,6 @@ __global__ void k_kv_write(const float* __restrict__ k, const float* __restrict_
     vc[pos0 + i] = __float2half(v[i]);
 }
 
-constexpr int kHd = 128, kAttnWarps = 8;
-
-__global__ void __launch_bounds__(kAttnWarps * 32) k_attn128(const float* __restrict__ q, const __half* __restrict__ kc,
-                                                             const __half* __restrict__ vc, float* __restrict__ out, int64_t pos0,
-                                                             int n_head, int n_kv) {
-    const int h = blockIdx.x, t = blockIdx.y;
-    const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
-    const int kvh = h / (n_head / n_kv);
-    const int64_t n_cells = pos0 + t + 1;
-    const float* qr = q + ((size_t) t * n_head + h) * kHd;
-    const float scale = rsqrtf((float) kHd);
-    float qv[4];
-#pragma unroll
-    for (int j = 0; j < 4; ++j) qv[j] = qr[lane * 4 + j] * scale;
-    float m = -INFINITY, l = 0.0f, acc[4] = {0.f, 0.f, 0.f, 0.f};
-    for (int64_t c = warp; c < n_cells; c += kAttnWarps) {
-        const __half* kr = kc + ((size_t) c * n_kv + kvh) * kHd + lane * 4;
-        float dot = 0.0f;
-#pragma unroll
-        for (int j = 0; j < 4; ++j) dot = fmaf(qv[j], __half2float(kr[j]), dot);
-        for (int o = 16; o > 0; o >>= 1) dot += __shfl_xor_sync(0xffffffffu, dot, o);
-        const float mn = fmaxf(m, dot);
-        const float corr = __expf(m - mn), e = __expf(dot - mn);
-        const __half* vr = vc + ((size_t) c * n_kv + kvh) * kHd + lane * 4;
-#pragma unroll
-        for (int j = 0; j < 4; ++j) acc[j] = fmaf(acc[j], corr, e * __half2float(vr[j]));
-        l = fmaf(l, corr, e);
-        m = mn;
-    }
-    __shared__ float sm[kAttnWarps], sl[kAttnWarps], sacc[kAttnWarps][kHd];
-    if (lane == 0) {
-        sm[warp] = m;
-        sl[warp] = l;
-    }
-#pragma unroll
-    for (int j = 0; j < 4; ++j) sacc[warp][lane * 4 + j] = acc[j];
-    __syncthreads();
-    if (threadIdx.x < kHd) {
-        float M = -INFINITY;
-        for (int w = 0; w < kAttnWarps; ++w) M = fmaxf(M, sm[w]);
-        float L = 0.0f, o = 0.0f;
-        for (int w = 0; w < kAttnWarps; ++w) {
-            if (sm[w] == -INFINITY) continue;   // a warp that saw no cell
-            const float f = __expf(sm[w] - M);
-            L = fmaf(sl[w], f, L);
-            o = fmaf(sacc[w][threadIdx.x], f, o);
-        }
-        out[((size_t) t * n_head + h) * kHd + threadIdx.x] = o / L;
-    }
-}
-
 __global__ void k_relu2(float* __restrict__ x, int64_t n) {
     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= n) return;
@@ -250,13 +198,6 @@ void kv_write(const float* k, const float* v, uint16_t* kc, uint16_t* vc, int64_
     const int64_t n = (int64_t) T * n_kv * hd;
     if (n <= 0) return;
     k_kv_write<<<(unsigned) ((n + 255) / 256), 256, 0, stream>>>(k, v, (__half*) kc, (__half*) vc, pos0 * n_kv * hd, n);
-}
-
-void attn128(const float* q, const uint16_t* kc, const uint16_t* vc, float* out, int64_t pos0, int T, int n_head, int n_kv,
-             cudaStream_t stream) {
-    if (T <= 0) return;
-    k_attn128<<<dim3((unsigned) n_head, (unsigned) T), kAttnWarps * 32, 0, stream>>>(q, (const __half*) kc, (const __half*) vc, out,
-                                                                                     pos0, n_head, n_kv);
 }
 
 void relu2(float* x, int64_t n, cudaStream_t stream) {

@@ -44,7 +44,8 @@ Three kinds of layer in the order the checkpoint's `hybrid_override_pattern` (3.
 - `M`, Mamba-2: `in_proj` into z, xBC and dt; a causal conv of width 4 with SiLU on xBC; the selective scan
   (`dt = softplus(dt + dt_bias)`, `S = exp(dt A) S + dt x B^T`, `y = S C + D x`, groups of heads sharing B and C);
   the gated group norm `w * rms_norm_group(y * silu(z))`; `out_proj`.
-- `*`, attention: grouped-query heads of 128 values, no positional encoding, an FP16 KV cache.
+- `*`, attention: grouped-query heads of 128 values, no positional encoding, an FP16 KV cache; at most 32 query heads,
+  with a power of 2 (up to 16) for each KV head.
 - `E`, mixture of experts: a sigmoid router with a correction bias picks the top-k experts, normalized and scaled;
   the experts are relu^2 (`down(relu(up(x))^2)`, no gate) and run on the latent projection of the normed row (Super:
   1,024 wide), their weighted sum projected back; one shared expert beside them on the normed row.
@@ -121,7 +122,8 @@ dropped unless the request keeps it (`preserve_reasoning`, the template's `trunc
 
 ## Parity
 
-The model's kernels (the conv and its history, the scan, the gated norm, the attention, relu^2, the expert sum) are
+The model's kernels (the conv and its history, the scan, the gated norm, relu^2, the expert sum) and the shared
+attention are
 checked against double CPU references at Super's geometry by `nemotronh_ops_parity`, the scan also token by token
 against a whole window. The relu^2 experts, NVFP4 and IQ4_XS/IQ4_NL, are checked CPU against GPU against a plain
 reference by `native_expert_parity_nemotronh`. Quality against a reference: [precision](../precision/nemotron-3.md).
