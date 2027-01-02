@@ -75,7 +75,9 @@ bin/basalt serve --config basalt_config.json
 
 A smaller `--vram-reserve-mib` can make the reply faster. On an RTX 5090 with 96 GB of RAM, `--vram-reserve-mib 400` wrote 32.7
 tokens per second and read 1,397, against 31.8 and 1,402 with the default of 1 GiB: the reply is a little faster and the
-prompt is read about as fast. A value that is too small can end in an out-of-memory error.
+prompt is read about as fast. The engine leaves the reserve free when it gives card
+memory to experts. If the experts' memory cannot be allocated, the engine adds 512 MiB to the reserve and tries again,
+up to 8 times, and then the load fails.
 
 The card holds the dense tensors and as many experts as fit. When RAM has room for
 every expert, it holds them all in locked memory, the card holds copies of the most used ones, and the PCIe bus brings the

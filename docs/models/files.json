@@ -512,12 +512,12 @@
     "rest": "Q8_0",
     "gb": 20.0,
     "speed": {
-     "write": 346.4,
-     "read": 16745,
+     "write": 344.2,
+     "read": 16862,
      "engine": "dolerite",
      "hardware": "RTX 5090, 96 GB RAM"
     },
-    "use": "You want the one ready pack, made by ojas-consulting. Tool calls are unreliable (its maker). The speeds are with the DFlash 2 drafter, which you add to the pack."
+    "use": "You want the one ready pack, made by ojas-consulting. Tool calls are unreliable (its maker). The speeds are the mean of two runs with the DFlash 2 drafter, which you add to the pack."
    },
    {
     "file": "Nemotron 3 Super or Nano pack, [built from NVIDIA's release](#pack)",
@@ -936,12 +936,12 @@
      "hardware": "RTX 5090, 96 GB RAM"
     },
     "speed": {
-     "write": 84.6,
-     "read": 3228,
+     "write": 84.2,
+     "read": 3197,
      "engine": "dolerite",
      "hardware": "RTX 5090, 96 GB RAM"
     },
-    "use": "We tested it on a 32 GB card with 96 GB of RAM. The speeds are with `--vram-reserve-mib 1000`. Text only, no drafter. You can also convert the GGUF yourself."
+    "use": "We tested it on a 32 GB card with 96 GB of RAM. The speeds are the mean of two runs with `--vram-reserve-mib 1000`. Text only, no drafter. You can also convert the GGUF yourself."
    },
    {
     "file": "Other GGUF types",

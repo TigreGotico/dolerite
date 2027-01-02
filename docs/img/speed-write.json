@@ -48,7 +48,7 @@
   },
   {
    "label": "Nemotron Cascade 3 30B, 4 bit",
-   "dolerite": 346.4,
+   "dolerite": 344.2,
    "llama_cpp": 421.1
   },
   {
@@ -78,7 +78,7 @@
   },
   {
    "label": "Step 3.7 Flash, 3 bit",
-   "dolerite": 84.6,
+   "dolerite": 84.2,
    "llama_cpp": 81.9
   },
   {

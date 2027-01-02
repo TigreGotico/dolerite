@@ -26,7 +26,7 @@ Super VL (its checkpoint's `language_model.` tensors; the vision encoder is not 
 
 | File | Experts (bits per weight) | Other weights | Size | Write, tokens/s | Read, tokens/s | Use it when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [Nemotron-Labs-Cascade-3-30B-A3B-NVFP4.basalt](https://huggingface.co/ojas-consulting/Nemotron-Labs-Cascade-3-30B-A3B-NVFP4-Basalt) | NVFP4 (4.5) | Q8_0 (8.5) | 20.0 GB | 346 | 16,745 | You want the one ready pack, made by ojas-consulting. Tool calls are unreliable (its maker). The speeds are with the DFlash 2 drafter, which you add to the pack. |
+| [Nemotron-Labs-Cascade-3-30B-A3B-NVFP4.basalt](https://huggingface.co/ojas-consulting/Nemotron-Labs-Cascade-3-30B-A3B-NVFP4-Basalt) | NVFP4 (4.5) | Q8_0 (8.5) | 20.0 GB | 344 | 16,862 | You want the one ready pack, made by ojas-consulting. Tool calls are unreliable (its maker). The speeds are the mean of two runs with the DFlash 2 drafter, which you add to the pack. |
 | Nemotron 3 Super or Nano pack, [built from NVIDIA's release](#pack) | NVFP4 (4.5) | Q8_0 (8.5) / BF16 (16) | not recorded | not measured | not measured | You want another Nemotron 3 model. |
 | IQ4_XS GGUF | IQ4_XS (4.25) / IQ4_NL (4.5) | not recorded | not recorded | not measured | not measured | converts, not run |
 

@@ -46,11 +46,11 @@ Dolerite writes faster in 22 of 27 rows and reads faster in 25 of 27 rows. llama
 | Muse Glimmer 30B | 4 | NVFP4 | 351.4 | 15,872 | NVFP4 | 203.4 | 7,408 |
 | Dory 2.0 4B, 2 loops | 4 | NVFP4 | 312.3 | 6,792 | NVFP4 | 168.5 | 6,265 |
 | Qwen3.8 Flash-Next 125B | 3 | IQ3_XXS | 309.0 | 10,601 | IQ3_XXS | 159.1 | 4,261 |
-| Nemotron Cascade 3 30B | 4 | NVFP4 + DFlash 2 | 346.4 | 16,745 | Q4_0 | 421.1 | 21,406 |
+| Nemotron Cascade 3 30B | 4 | NVFP4 + DFlash 2 | 344.2 | 16,862 | Q4_0 | 421.1 | 21,406 |
 | Dory 2.0 4B, 4 loops | 4 | NVFP4 | 233.4 | 4,103 | NVFP4 | 102.8 | 3,834 |
 | Qwen3.8 Flash-Next 125B | 4 | IQ4_XS | 226.0 | 10,415 | IQ4_XS | 146.7 | 4,015 |
 | Hy4.1-flash | 3 | STQ 3.0 | 86.3 | 4,338 | IQ3_XXS | 57.0 | 1,664 |
-| Step 3.7 Flash | 3 | IQ3_XXS | 84.6 | 3,228 | IQ3_XXS | 81.9 | 2,848 |
+| Step 3.7 Flash | 3 | IQ3_XXS | 84.2 | 3,197 | IQ3_XXS | 81.9 | 2,848 |
 | ERNIE 5.5 Flash | 3 | STQ 2.75 | 64.7 | 2,430 | IQ3_XXS | 24.1 | 649 |
 | Ornith 1.5 122B | 4 | NVFP4 | 57.5 | 3,534 | IQ4_XS | 71.9 | 3,692 |
 | DeepSeek V4.1 Flash | 2 | IQ2_XXS | 46.0 | 1,569 | IQ2_XXS | 38.0 | 1,144 |
@@ -84,8 +84,9 @@ The figure shows how the write speed changes with the length of the prompt befor
 - The numbers measure speed only. For the quality of a pack, see [precision](precision/index.md).
 - A model that Dolerite takes unchanged from Basalt shows Basalt's speed, not a change of this fork.
 <!-- speed-limits:begin -->
-- Nemotron Cascade 3 30B: the Dolerite value is from a build without the faster decode of Nemotron, thus it is probably a little low.
+- Nemotron Cascade 3 30B: the Dolerite values are the mean of two complete runs. They are from a build without the faster decode of Nemotron, thus they are probably a little low.
 - Step 3.7 Flash: Dolerite was measured with `--vram-reserve-mib 1000`. With the default reserve it writes 79.6 and reads 3,142 tokens per second.
+- Step 3.7 Flash: the Dolerite values are the mean of two complete runs, with each reserve.
 - Xing4.1 Flash 285B: Dolerite was measured with `--vram-reserve-mib 400`. With the default reserve it writes 31.8 and reads 1,402 tokens per second.
 <!-- speed-limits:end -->
 
