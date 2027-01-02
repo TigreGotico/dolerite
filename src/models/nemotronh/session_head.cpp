@@ -22,7 +22,7 @@ namespace basalt::models::nemotronh {
 
 // A window's routed experts, every one on the card: one call over as many rows as its buffers hold, so an expert that several
 // rows route to reads its weights once.  The sum then takes the rows a block at a time.
-void NemotronSession::resident_moe(int layer, const kernels::NativeExpertLayout& L, const float* lat, int T) {
+void NemotronSession::resident_moe(int layer, const kernels::NativeExpertLayout& L, const float* lat, int T, float* esum) {
     const int W = g_.expert_io(), K = g_.n_used, at_once = kMaxSumRows / K;
     Scratch* s = cur_;
     for (int t0 = 0; t0 < T; t0 += at_once) {
@@ -33,7 +33,7 @@ void NemotronSession::resident_moe(int layer, const kernels::NativeExpertLayout&
             const int nb = std::min(kBlockTokens, nt - b), row = t0 + b;
             RowPtrs rp{};
             for (int r = 0; r < nb * K; ++r) rp.p[r] = ex_rows_ + (size_t) (b * K + r) * W;
-            weighted_sum_block(rp, s->rweights + (size_t) row * K, nb, K, W, s->esum + (size_t) row * W, stream_);
+            weighted_sum_block(rp, s->rweights + (size_t) row * K, nb, K, W, esum + (size_t) row * W, stream_);
         }
     }
 }

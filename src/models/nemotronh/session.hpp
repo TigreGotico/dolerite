@@ -149,7 +149,7 @@ private:
     void* ex_scr_ = nullptr;         // native_expert_grouped's scratch
     float* ex_rows_ = nullptr;       // the rows the card's experts write, [kMaxSumRows][width]
     void* plan_dev_[2] = {nullptr, nullptr};
-    void resident_moe(int layer, const kernels::NativeExpertLayout& L, const float* lat, int T);
+    void resident_moe(int layer, const kernels::NativeExpertLayout& L, const float* lat, int T, float* esum);
     void begin_moe();                  // before a window's MoE layers
     core::ResidentExperts resident_;   // the experts' path while every one of them is on the card
     bool resident_on_ = false;         // this window takes it

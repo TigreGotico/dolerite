@@ -18,6 +18,7 @@
 #include "basalt/kernels/iq_kernels.hpp"
 #include "basalt/kernels/logprobs.hpp"
 #include "basalt/kernels/native_mmvq.hpp"
+#include "basalt/kernels/pdl.hpp"
 #include "basalt/kernels/router.hpp"
 #include "basalt/kernels/sampler.hpp"
 #include "basalt/log.hpp"
@@ -499,14 +500,18 @@ bool NemotronSession::moe(int layer, const float* normed, float* out, int T, std
     ra.weight_scale = g.expert_scale;
     ra.gate = kernels::RouterGate::Sigmoid;
     kernels::router(normed, (const float*) gate->ptr, (const float*) bias->ptr, T, ra, s->rlogits, s->rids, s->rweights, stream_);
-    // the experts' input: the latent projection of the normed row, or the row itself in whole tiles
-    const float* lat = s->latent;
+    // the experts' input: the latent projection of the normed row, or the row itself (padded to whole tiles when it is
+    // not whole tiles already)
+    const float* lat = !lat_down && W == E ? normed : s->latent;
     if (lat_down) {
         if (!proj(lat_down, normed, s->latent, T, W, E, err)) return false;
-    } else if (!ck(cudaMemcpy2DAsync(s->latent, (size_t) W * sizeof(float), normed, (size_t) E * sizeof(float), (size_t) E * sizeof(float), T,
-                                     cudaMemcpyDeviceToDevice, stream_), "the experts' rows", err)) {
-        return false;
+    } else if (W != E) {
+        if (!ck(cudaMemcpy2DAsync(s->latent, (size_t) W * sizeof(float), normed, (size_t) E * sizeof(float), (size_t) E * sizeof(float),
+                                  T, cudaMemcpyDeviceToDevice, stream_), "the experts' rows", err))
+            return false;
+        kernels::pdl_state().plain = 1;   // a launch after a copy waits for it
     }
+    float* esum = !lat_up && W == E ? out : s->esum;   // the experts' sum: the layer's output where no projection follows
     // the shared expert on the normed row, on the card while the host and the CPU work on the routed experts
     const auto shared_expert = [&] {
         if (!sh_up || !sh_down) return true;
@@ -518,10 +523,12 @@ bool NemotronSession::moe(int layer, const float* normed, float* out, int T, std
     // the experts' sum back to the model's width, and the shared expert beside it
     const auto join = [&] {
         if (lat_up) {
-            if (!proj(lat_up, s->esum, out, T, E, W, err)) return false;
-        } else if (!ck(cudaMemcpy2DAsync(out, (size_t) E * sizeof(float), s->esum, (size_t) W * sizeof(float), (size_t) E * sizeof(float),
-                                         T, cudaMemcpyDeviceToDevice, stream_), "the expert sum", err)) {
-            return false;
+            if (!proj(lat_up, esum, out, T, E, W, err)) return false;
+        } else if (W != E) {
+            if (!ck(cudaMemcpy2DAsync(out, (size_t) E * sizeof(float), esum, (size_t) W * sizeof(float), (size_t) E * sizeof(float),
+                                      T, cudaMemcpyDeviceToDevice, stream_), "the expert sum", err))
+                return false;
+            kernels::pdl_state().plain = 1;
         }
         if (sh_up && sh_down) kernels::add_scaled(out, s->aux, nullptr, (int64_t) T * E, stream_);
         return true;
@@ -529,7 +536,7 @@ bool NemotronSession::moe(int layer, const float* normed, float* out, int T, std
     if (resident_on_) {
         if (!shared_expert()) return false;
         finish_pending();
-        resident_moe(layer, L, lat, T);
+        resident_moe(layer, L, lat, T, esum);
         return join();
     }
     if (!ck(cudaMemcpyAsync(h_ids_, s->rids, (size_t) T * K * sizeof(int32_t), cudaMemcpyDeviceToHost, stream_), "expert ids", err) ||
@@ -622,7 +629,7 @@ bool NemotronSession::moe(int layer, const float* normed, float* out, int T, std
             jw.armed = true;
             kernels::wait_flag_ge((const uint32_t*) d_join_, jw.value, stream_);
         }
-        weighted_sum_block(rp, s->rweights + (size_t) t0 * K, nt, K, W, s->esum + (size_t) t0 * W, stream_);
+        weighted_sum_block(rp, s->rweights + (size_t) t0 * K, nt, K, W, esum + (size_t) t0 * W, stream_);
         if (cpu && !reading && T <= kBlockTokens && layer < g_.n_layers && (ran_sizes_ >> T & 1) != 0) {
             // the host goes on queueing the layers that follow, all behind the word; the CPU's share ends before the next
             // wait on the host (finish_pending)
@@ -662,6 +669,8 @@ bool NemotronSession::run(const int32_t* tokens, int T, int64_t pos, int logit_r
     wide_ = false;
     if (!embed(tokens, T, cur_->x, err)) return false;
     begin_moe();
+    // each kernel of the pass may start while the one before it finishes; the first follows the embedding's copy
+    const kernels::PdlScope pdl(true, true);
     return layers(T, pos, logit_rows, err) && (!resident_on_ || resident_.queue_counts(stream_, err));
 }
 
