@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import ctypes
 import json
-import multiprocessing
 import os
 import pathlib
 import sys
@@ -70,7 +69,7 @@ def main():
         F.die(f"{a.src}: its MXFP8 matrices are not the release's")
     open_ggml(a.ggml)
     path, base, _ = old.at("gguf")
-    with multiprocessing.Pool(a.workers) as pool:
+    with F.S.worker_pool(a.workers) as pool:
         parts = []
         for name, t in tensors.items():
             if name not in made:

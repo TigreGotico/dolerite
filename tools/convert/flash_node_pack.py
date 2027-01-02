@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import multiprocessing
 import os
 import pathlib
 import struct
@@ -297,7 +296,7 @@ def main():
     job = Job(w)
     ok = False
     try:
-        with tempfile.TemporaryDirectory() as tmp, M5.drain_on_convert_error(multiprocessing.Pool(a.workers)) as pool:
+        with tempfile.TemporaryDirectory() as tmp, M5.drain_on_convert_error(S.worker_pool(a.workers)) as pool:
             tokenizer.extract_metadata(kv, pathlib.Path(tmp))
             for p in sorted(q for q in (pathlib.Path(tmp) / "tokenizer").iterdir() if q.is_file()):
                 job.file(f"tokenizer/{p.name}", p)

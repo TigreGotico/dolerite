@@ -327,7 +327,7 @@ struct Pass {
         seg.window = ctx;
         seg.cap = ctx;
         seg.causal = true;
-        bk::gqa_window_attn_segs(q, g.n_head, g.n_kv_head, g.head_dim, &seg, 1, scr, ctx, ao, (void*) st, false, nullptr, true);
+        bk::gqa_window_attn_segs(q, g.n_head, g.n_kv_head, g.head_dim, &seg, 1, scr, ctx, ao, (void*) st, false, nullptr, nullptr, true);
         return check("attention");
     }
 
@@ -356,7 +356,7 @@ struct Pass {
         kv_put_lanes(kf, vf, kvd, kl, lane_pos, st);
         if (!check("attn k v fp16")) return false;
         bk::gqa_window_attn_segs(q, g.n_head, g.n_kv_head, g.head_dim, seg, n_lanes, scr, ctx, ao, (void*) st, false,
-                                 nullptr, true, live_chunks);
+                                 nullptr, nullptr, true, live_chunks);
         return check("attention");
     }
 
