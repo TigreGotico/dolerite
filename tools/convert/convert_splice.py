@@ -607,14 +607,15 @@ def dspark_source(path: Path, target_kv: dict, *, dry: bool = False) -> tuple[di
         raise S.ConvertError(f"missing input: {path}")
     try:
         with path.open("rb") as f:
-            before = stamp(os.fstat(f.fileno()))
+            # Windows can stamp an open file and its path differently, so each is compared with itself.
+            before = stamp(os.fstat(f.fileno())), stamp(path.stat())
             check_dspark(path, target_kv, stream=f)
             record = source_record(path, stream=f)
             digest = None
             if not dry:
                 f.seek(0)
                 digest = hashlib.file_digest(f, "sha256").digest()
-            if stamp(os.fstat(f.fileno())) != before or stamp(path.stat()) != before:
+            if (stamp(os.fstat(f.fileno())), stamp(path.stat())) != before:
                 raise S.ConvertError(f"{path}: DSpark input changed during preflight")
     except OSError as e:
         raise S.ConvertError(f"{path}: {e}") from e

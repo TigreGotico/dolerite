@@ -1,10 +1,12 @@
 """DSpark GGUF header, projection, target compatibility and source checks."""
 import hashlib
+import os
 import struct
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -142,6 +144,20 @@ class DSparkValidationTest(unittest.TestCase):
         with patch.object(deepseek41, "check_dspark_tensors", side_effect=change_drafter):
             with self.assertRaisesRegex(ConvertError, "DSpark input changed during preflight"):
                 convert_splice.dspark_source(self.draft, {}, dry=True)
+
+    def test_preflight_takes_an_open_file_and_a_path_with_other_stamps(self):
+        self.write_header()
+        names = ("st_dev", "st_ino", "st_size", "st_mtime_ns")
+
+        def other_ctime(fd):
+            info = os.stat(fd)
+            return SimpleNamespace(**{n: getattr(info, n) for n in names}, st_ctime_ns=info.st_ctime_ns + 1)
+
+        with (patch.object(deepseek41, "check_dspark_tensors"),
+              patch.object(convert_splice, "os", SimpleNamespace(fstat=other_ctime))):
+            record, digest = convert_splice.dspark_source(self.draft, {})
+        self.assertEqual(record["size"], self.draft.stat().st_size)
+        self.assertEqual(digest, hashlib.sha256(self.draft.read_bytes()).digest())
 
     def test_accepts_mxfp4_iq2_and_per_stage_mixed_formats(self):
         for types in (("MXFP4",) * 3, ("IQ2_XXS",) * 3, ("MXFP4", "IQ2_XXS", "MXFP4")):
