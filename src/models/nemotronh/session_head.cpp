@@ -4,7 +4,9 @@
 
 #include "basalt/kernels/dense_ops.hpp"
 #include "basalt/kernels/elementwise.hpp"
+#include "basalt/kernels/expert_sum.hpp"
 #include "basalt/kernels/logprobs.hpp"
+#include "basalt/kernels/native_mmvq.hpp"
 #include "basalt/kernels/sampler.hpp"
 #include "basalt/log.hpp"
 #include "models/nemotronh/kernels/ops.hpp"
@@ -17,6 +19,24 @@
 #include <vector>
 
 namespace basalt::models::nemotronh {
+
+// A window's routed experts, every one on the card: one call over as many rows as its buffers hold, so an expert that several
+// rows route to reads its weights once.  The sum then takes the rows a block at a time.
+void NemotronSession::resident_moe(int layer, const kernels::NativeExpertLayout& L, const float* lat, int T) {
+    const int W = g_.expert_io(), K = g_.n_used, at_once = kMaxSumRows / K;
+    Scratch* s = cur_;
+    for (int t0 = 0; t0 < T; t0 += at_once) {
+        const int nt = std::min(at_once, T - t0);
+        kernels::native_quantize_q8_1(lat + (size_t) t0 * W, x_q8_, W, nt, stream_);
+        resident_.run(layer, L, s->rids + (size_t) t0 * K, nt, K, x_q8_, ex_scr_, ex_rows_, stream_);
+        for (int b = 0; b < nt; b += kBlockTokens) {
+            const int nb = std::min(kBlockTokens, nt - b), row = t0 + b;
+            RowPtrs rp{};
+            for (int r = 0; r < nb * K; ++r) rp.p[r] = ex_rows_ + (size_t) (b * K + r) * W;
+            weighted_sum_block(rp, s->rweights + (size_t) row * K, nb, K, W, s->esum + (size_t) row * W, stream_);
+        }
+    }
+}
 
 // Whether this window's MoE layers run with every expert on the card, and the log's word of it.
 void NemotronSession::begin_moe() {

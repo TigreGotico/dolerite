@@ -529,14 +529,7 @@ bool NemotronSession::moe(int layer, const float* normed, float* out, int T, std
     if (resident_on_) {
         if (!shared_expert()) return false;
         finish_pending();
-        for (int t0 = 0; t0 < T; t0 += kBlockTokens) {
-            const int nt = std::min(kBlockTokens, T - t0);
-            kernels::native_quantize_q8_1(lat + (size_t) t0 * W, x_q8_, W, nt, stream_);
-            resident_.run(layer, L, s->rids + (size_t) t0 * K, nt, K, x_q8_, ex_scr_, ex_rows_, stream_);
-            RowPtrs rp{};
-            for (int r = 0; r < nt * K; ++r) rp.p[r] = ex_rows_ + (size_t) r * W;
-            weighted_sum_block(rp, s->rweights + (size_t) t0 * K, nt, K, W, s->esum + (size_t) t0 * W, stream_);
-        }
+        resident_moe(layer, L, lat, T);
         return join();
     }
     if (!ck(cudaMemcpyAsync(h_ids_, s->rids, (size_t) T * K * sizeof(int32_t), cudaMemcpyDeviceToHost, stream_), "expert ids", err) ||
