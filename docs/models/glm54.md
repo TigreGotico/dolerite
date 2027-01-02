@@ -24,7 +24,7 @@ The source is `glm-dsa.cpp` of llama.cpp and the metadata of `Xylolabs/GLM-5.4-G
 
 | File | Experts (bits per weight) | Size | Write, tokens/s | Read, tokens/s | Use it when |
 | --- | --- | --- | --- | --- | --- |
-| [Xylolabs IQ2_M GGUF](https://huggingface.co/Xylolabs/GLM-5.4-GGUF) | IQ1_M (1.75) / IQ2_XXS (2.06) / IQ2_S (2.56) / IQ3_XXS (3.06) / IQ3_S (3.44) | 268.5 GB | 2 | 99 | You convert it yourself. We ran it. Other weights: Q6_K (6.56) / Q8_0 (8.5) / Q4_K (4.5). |
+| [Xylolabs IQ2_M GGUF](https://huggingface.co/Xylolabs/GLM-5.4-GGUF) | IQ1_M (1.75) / IQ2_XXS (2.06) / IQ2_S (2.56) / IQ3_XXS (3.06) / IQ3_S (3.44) | 268.5 GB | 2 | 29 | You convert it yourself. We ran it. Other weights: Q6_K (6.56) / Q8_0 (8.5) / Q4_K (4.5). |
 | [GLM-5.4-IQ1_M.basalt](https://huggingface.co/Xylolabs/GLM-5.4-Basalt) | IQ1_M (1.75) / IQ2_XXS (2.06) | 183.8 GB | not measured | not measured | For one DGX Spark (its maker). Untested in Dolerite. |
 | Other GGUF types | gate and up: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q2_0, Q2_K, Q3_K, Q4_K, Q5_0, Q5_K, Q6_K, Q8_0, MXFP4, NVFP4, MXFP8; down: these, IQ4_NL and Q5_1 | not recorded | not measured | not measured | The engine has expert kernels for these types, but not for every pair of them. This table has no measurement for the others. |
 

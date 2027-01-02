@@ -28,7 +28,7 @@ Architecture id `glm5next`, file architecture `bailingmoe3`. It runs on the engi
 | [Q5_K_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 5-bit mix | 406.0 GB | not measured | not measured | 0.041 | The closest to the original. Not run by us. Top-1 94.2% (its maker). |
 | [Q4_K_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 4-bit mix | 336.9 GB | not measured | not measured | 0.056 | A little less close, in less space. Not run by us. Top-1 93.1% (its maker). |
 | [Q3_K_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 3-bit mix | 277.7 GB | not measured | not measured | 0.095 | A step above IQ3_M. Not run by us. Top-1 90.8% (its maker). |
-| [IQ3_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 3-bit mix | 255.2 GB | 10 | 190 | 0.125 | You convert it yourself. We ran it. Its next word matches the original 89.5% of the time (its maker). |
+| [IQ3_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 3-bit mix | 255.2 GB | 10 | 54 | 0.125 | You convert it yourself. We ran it. Its next word matches the original 89.5% of the time (its maker). |
 | [IQ2_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 2-bit mix | 194.4 GB | not measured | not measured | 0.211 | You want to read less from the SSD. Not run by us. Top-1 85.7% (its maker). |
 | [IQ2_S GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | 2-bit mix | 171.0 GB | not measured | not measured | 0.264 | Smaller again. Not run by us. Top-1 84.1% (its maker). |
 | [IQ1_M GGUF](https://huggingface.co/Xylolabs/Ling-3.3-flash-GGUF) | below 2 bits | 139.1 GB | not measured | not measured | 0.425 | The smallest. Test your own task. Not run by us. Top-1 78.8% (its maker). |
@@ -38,7 +38,7 @@ Measured by us on an RTX 5090 with 96 GB of RAM, in Dolerite (or in Basalt, whic
 <!-- files:end -->
 
 **In simple words.** The model is far larger than a 32 GB card, and its 3-bit file is larger than 96 GB of RAM too. So
-many experts come from the SSD, and that is why it is slow here. Down to 3 bits the files stay close to the original: the
+many experts come from the SSD, and that is why it writes slowly here. Down to 3 bits the files stay close to the original: the
 IQ3_M file picks the same next word about nine times of ten. At 2 bits and below they drift away faster: the IQ1_M file
 picks another word about one time in five. These figures are from the maker of the files, on chat text. We measured the
 speed of IQ3_M, and not its quality.
@@ -87,7 +87,8 @@ on by default; `enable_thinking` false turns it off, and there are no reasoning 
 - One conversation slot.
 - One card. `--gpu-mode peer` accepts a second card, and Ling is not run on two cards.
 - No drafter: `--spec 2` or more is turned off with a warning.
-- With a 3-bit pack on an RTX 5090 with 96 GB of RAM, the engine writes 10 tokens per second and reads 190. Quality is
+- With a 3-bit pack on an RTX 5090 with 96 GB of RAM, the engine writes 10 tokens per second and reads 54. llama.cpp writes 9
+  and reads 428 with the same file type ([Benchmarks](../benchmarks.md)). Quality is
   not measured on the release weights: the engine is compared with a numpy forward of the authors' modeling file on a
   tiny random pack.
 
