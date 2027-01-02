@@ -122,6 +122,11 @@
    "llama_cpp": 12.5
   },
   {
+   "label": "Ling 3.3 Flash 560B, 3 bit",
+   "dolerite": 9.7,
+   "llama_cpp": 8.6
+  },
+  {
    "label": "MiniMax M3.1 Flash, 3 bit",
    "dolerite": 7.9,
    "llama_cpp": 9.0

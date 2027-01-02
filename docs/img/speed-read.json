@@ -135,6 +135,11 @@
    "label": "GLM-5.4 754B, 2 bit",
    "dolerite": 99,
    "llama_cpp": 91
+  },
+  {
+   "label": "Ling 3.3 Flash 560B, 3 bit",
+   "dolerite": 54,
+   "llama_cpp": 428
   }
  ]
 }

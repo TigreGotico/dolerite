@@ -32,7 +32,8 @@ def test_file_tables_give_the_speeds_of_the_result_file():
     for guide, file, model in (
             ("nemotron-3", "Nemotron-Labs-Cascade-3-30B-A3B-NVFP4.basalt", "Nemotron Cascade 3 30B"),
             ("step-3-7-flash", "Step-3.7-Flash-UD-IQ3_XXS.basalt", "Step 3.7 Flash"),
-            ("xing41", "IQ2_XS GGUF", "Xing4.1 Flash 285B")):
+            ("xing41", "IQ2_XS GGUF", "Xing4.1 Flash 285B"),
+            ("ling-3-3-flash", "IQ3_M GGUF", "Ling 3.3 Flash 560B")):
         row = next(r for r in guides[guide]["rows"] if r["file"] == file)
         assert (row["speed"]["write"], row["speed"]["read"]) == (speeds[model]["write"], speeds[model]["read"])
 

@@ -9,9 +9,9 @@ see: models/dory2.md
 
 This page compares the read and write speed of Dolerite and llama.cpp on one card, with one user.
 
-![Write speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 22 of 27 cases, llama.cpp in 5.](img/speed-write.png)
+![Write speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 23 of 28 cases, llama.cpp in 5.](img/speed-write.png)
 
-![Read speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 25 of 27 cases, llama.cpp in 2.](img/speed-read.png)
+![Read speed on NVIDIA RTX 5090 (32 GB), 96 GB RAM: Dolerite is faster than llama.cpp in 25 of 28 cases, llama.cpp in 3.](img/speed-read.png)
 
 `img/plot_speed.py` makes these figures from `benchmarks/results/speed-rtx5090.json`.
 
@@ -22,15 +22,15 @@ This page compares the read and write speed of Dolerite and llama.cpp on one car
 <!-- speed-table:begin -->
 Hardware: NVIDIA RTX 5090 (32 GB), 96 GB RAM. Unit: tokens per second.
 
-Method: One user. write: mean of the second run of a code, a prose and a Portuguese prompt. read: one prompt of about 15,000 tokens. Each engine has its best settings, with a drafter where the model has one.
+Method: One user. write: mean of the second run of a code, a prose and a Portuguese prompt, 1,000 tokens each unless a note says otherwise. read: one prompt of about 15,000 tokens. Each engine has its best settings, with a drafter where the model has one.
 
 Builds: Dolerite development builds; models that Dolerite takes unchanged from Basalt were measured with Basalt 0.11.0 or with Dolerite.
 
-Dolerite writes faster in 22 of 27 rows and reads faster in 25 of 27 rows. llama.cpp is faster in the others.
+Dolerite writes faster in 23 of 28 rows and reads faster in 25 of 28 rows. llama.cpp is faster in the others.
 
 | Rows | Count | Dolerite writes faster | Dolerite reads faster |
 | :--- | ---: | ---: | ---: |
-| Same file type in both columns | 18 | 17 | 18 |
+| Same file type in both columns | 19 | 18 | 18 |
 | Other rows | 9 | 5 | 7 |
 
 | Model | Bits | Dolerite file | Dolerite write | Dolerite read | llama.cpp file | llama.cpp write | llama.cpp read |
@@ -59,6 +59,7 @@ Dolerite writes faster in 22 of 27 rows and reads faster in 25 of 27 rows. llama
 | Xing4.1 Flash 285B | 2 | IQ2_XS | 32.7 | 1,397 | 2-bit | 34.3 | 855 |
 | GLM-5.3-Flash 320B | 3 | IQ3_XXS | 20.7 | 630 | IQ3_XXS | 17.9 | 381 |
 | Mistral 5 Flash 422B | 3 | 3-bit | 18.8 | 469 | IQ3_XXS | 12.5 | 207 |
+| Ling 3.3 Flash 560B | 3 | IQ3_M | 9.7 | 54 | IQ3_M | 8.6 | 428 |
 | MiniMax M3.1 Flash | 3 | IQ3_XXS | 7.9 | 416 | IQ3_XXS | 9.0 | 263 |
 | Amazon Ergo 1.1T | 2 | IQ2_XXS | 3.3 | 330 | IQ2_XXS | 3.0 | 102 |
 | GLM-5.4 754B | 2 | IQ2_M | 2.3 | 99 | IQ2_M | 1.6 | 91 |
@@ -88,6 +89,9 @@ The figure shows how the write speed changes with the length of the prompt befor
 - Step 3.7 Flash: Dolerite was measured with `--vram-reserve-mib 1000`. With the default reserve it writes 79.6 and reads 3,142 tokens per second.
 - Step 3.7 Flash: the Dolerite values are the mean of two complete runs, with each reserve.
 - Xing4.1 Flash 285B: Dolerite was measured with `--vram-reserve-mib 400`. With the default reserve it writes 31.8 and reads 1,402 tokens per second.
+- Ling 3.3 Flash 560B: each engine wrote 250 tokens for each prompt.
+- Amazon Ergo 1.1T: each engine wrote 250 tokens for each prompt.
+- GLM-5.4 754B: each engine wrote 250 tokens for each prompt.
 <!-- speed-limits:end -->
 
 ## Update the numbers

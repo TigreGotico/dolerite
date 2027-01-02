@@ -38,7 +38,7 @@ Measured by us on an RTX 5090 with 96 GB of RAM, in Dolerite (or in Basalt, whic
 <!-- files:end -->
 
 **In simple words.** The model is far larger than a 32 GB card, and its 3-bit file is larger than 96 GB of RAM too. So
-many experts come from the SSD, and that is why it is slow here. Down to 3 bits the files stay close to the original: the
+many experts come from the SSD, and that is why it writes slowly here. Down to 3 bits the files stay close to the original: the
 IQ3_M file picks the same next word about nine times of ten. At 2 bits and below they drift away faster: the IQ1_M file
 picks another word about one time in five. These figures are from the maker of the files, on chat text. We measured the
 speed of IQ3_M, and not its quality.
@@ -87,7 +87,8 @@ on by default; `enable_thinking` false turns it off, and there are no reasoning 
 - One conversation slot.
 - One card. `--gpu-mode peer` accepts a second card, and Ling is not run on two cards.
 - No drafter: `--spec 2` or more is turned off with a warning.
-- With a 3-bit pack on an RTX 5090 with 96 GB of RAM, the engine writes 10 tokens per second and reads 54. Quality is
+- With a 3-bit pack on an RTX 5090 with 96 GB of RAM, the engine writes 10 tokens per second and reads 54. llama.cpp writes 9
+  and reads 428 with the same file type ([Benchmarks](../benchmarks.md)). Quality is
   not measured on the release weights: the engine is compared with a numpy forward of the authors' modeling file on a
   tiny random pack.
 
