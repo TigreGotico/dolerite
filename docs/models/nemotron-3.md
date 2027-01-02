@@ -39,28 +39,31 @@ What the file types and bits mean: [choosing a file](../choosing-a-file.md).
 
 ## Speed
 
-Output tokens per second of one greedy request with the Cascade 3 30B NVFP4 file, on an RTX 5090 at 600 W with every
-expert on the card.
+<!-- nemotron-speed:begin -->
+Output tokens per second of the Cascade 3 30B NVFP4 file, on an RTX 5090 at 600 W.
 
-After a long prompt, over 300 tokens of one essay:
+One greedy request of 300 output tokens (temperature 0) after a long prompt, sent twice; the second reply is timed at the client, from its first token to its last. Default settings, 32,768 tokens of context, one other program on the card. The prompts of llama.cpp are one token longer.
 
-| Prompt tokens | Dolerite | Dolerite, [DFlash 2 drafter](#drafter) | llama.cpp, Q8_0 with Q4_0 experts | llama.cpp, Q4_0 |
-| --- | --- | --- | --- | --- |
-| 201 | 366 | 424 | 373 | 423 |
-| 4,060 | 359 | 392 | 363 | 409 |
-| 15,190 | 343 | 362 | 360 | 405 |
-| 30,697 | 322 | 364 | 351 | 392 |
+| Prompt tokens | Dolerite | llama.cpp, Q8_0 with Q4_0 experts | llama.cpp, Q4_0 |
+| ---: | ---: | ---: | ---: |
+| 201 | 366 | 373 | 423 |
+| 4,060 | 359 | 363 | 409 |
+| 15,190 | 343 | 360 | 405 |
+| 30,697 | 322 | 351 | 392 |
 
-llama.cpp is commit 7635c1fd4 without a drafter. Its "Q8_0 with Q4_0 experts" file has the weight types of the Dolerite
-file; its Q4_0 file has fewer bits.
+Measured at: Dolerite, commit `6380caa78` with `--spec 0`; llama.cpp, Q8_0 with Q4_0 experts, commit `7635c1fd4` with `-fa on -ub 2048 -b 2048`; llama.cpp, Q4_0, commit `7635c1fd4` with `-fa on -ub 2048 -b 2048`.
 
-What the drafter gains depends on the text. Over 600 tokens after a short prompt:
+Dolerite with its [DFlash 2 drafter](#drafter) and without it (`--spec 0`), at commit `b8e6ae8ca`. One request of 600 output tokens after a short prompt, at temperature 0.6 with seed 1. Each value is the mean of two requests.
 
-| Text | Plain (`--spec 0`) | With the drafter |
-| --- | --- | --- |
+| Text | Plain | With the drafter |
+| :--- | ---: | ---: |
 | Code | 352 | 446 |
 | English prose | 353 | 357 |
 | Portuguese prose | 353 | 315 |
+<!-- nemotron-speed:end -->
+
+llama.cpp runs without a drafter. Its "Q8_0 with Q4_0 experts" file has the bit widths of the Dolerite file. It is made
+from the Q4_0 file, so only its speed means something. Its Q4_0 file has fewer bits.
 
 The drafter gains on code. It gains nothing on English prose and it is slower than plain decoding on Portuguese prose.
 `--spec 0` turns it off.
