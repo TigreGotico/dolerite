@@ -118,6 +118,11 @@ void gqa_decode_attn_segs_dev(const float* q, int n_head, int n_kv, int rows, in
 void gqa_window_attn(const float* q, const uint16_t* k_cache, const uint16_t* v_cache, int n_head, int n_kv, int head_dim,
                      int64_t pos0, int T, int64_t hi, int64_t window, int64_t cap, float* scratch, int64_t scratch_cells,
                      float* out, void* stream, bool block = false, KvInt8 q8 = {}, int64_t min_pos = 0);
+/// Device-resident FP16 K/V ring base pointers for one segment of a layer (slot-agnostic batched window graphs).
+struct KvRingPtrs {
+    uint16_t* k = nullptr;
+    uint16_t* v = nullptr;
+};
 struct GqaWindowSeg {
     const uint16_t* k_cache = nullptr;
     const uint16_t* v_cache = nullptr;
@@ -140,11 +145,13 @@ struct GqaWindowSeg {
 /// segment's keys split in a quarter as many splits, set by `scratch_cells` alone; a caller that passes the same
 /// `scratch_cells` for every call gets a segment's rows alike at any segment count and with any other segments.
 /// `out16` (optional): the rows rounded to bf16 as well (a GEMM's activation); `out` may then be null.
+/// `kv_dev` (optional): device [n_seg] fp16 K/V ring base pointers overriding `segs[k].k_cache` / `v_cache`.
 /// `live_chunks` (optional): every cell read lies below this many chunks of 32 from cell 0; splits past them are not launched.
 /// `fold`: the splits merge by gqa_fold_attn's rule, so a row is bitwise what gqa_fold_attn gives it.
 void gqa_window_attn_segs(const float* q, int n_head, int n_kv, int head_dim, const GqaWindowSeg* segs, int n_seg,
                           float* scratch, int64_t scratch_cells, float* out, void* stream, bool wide = false,
-                          uint16_t* out16 = nullptr, bool fold = false, int live_chunks = 0);
+                          uint16_t* out16 = nullptr, const KvRingPtrs* kv_dev = nullptr, bool fold = false,
+                          int live_chunks = 0);
 /// Causal attention of T rows at pos0 + t over the whole fp16 cache of capacity `cap` (window cap, no wrap: pos0 + T <= cap),
 /// head width 128. T >= prompt_rows: one kernel for the rows, the partials never written; else the decode's launch with
 /// the splits folded in order. Both give the same bits per row. `scratch`: as gqa_window_attn_segs for cap cells.

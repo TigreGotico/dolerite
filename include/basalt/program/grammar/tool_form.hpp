@@ -38,6 +38,7 @@ struct ToolForm {
     /// Optional, with call_start: the thinking's recipient. After a call drafted there another tag can repeat indefinitely. A
     /// reply does not end before it has begun a message to somebody else, nor in an open header.
     std::string think_to;
+    std::vector<std::string> text_recipients;   ///< non-tool channels of a message reply
     bool calls_share_block = false;                   ///< several calls in one call_open .. call_close, joined by a newline
     /// Optional: what the template may write after the last call before the turn ends (a template that closes a turn with
     /// a newline after the call's close). Set, the plain grammar's root ends with it, optional, for one call or several;
