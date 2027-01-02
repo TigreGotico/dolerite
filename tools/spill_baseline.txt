@@ -475,6 +475,7 @@
 8	void basalt::models::inkling2::(anonymous namespace)::attn_prompt_kernel<(basalt::models::inkling2::(anonymous namespace)::KvKind)1>(basalt::models::inkling2::AttnPromptArgs, int, float*)
 8	void basalt::models::inkling2::(anonymous namespace)::attn_prompt_kernel<(basalt::models::inkling2::(anonymous namespace)::KvKind)3>(basalt::models::inkling2::AttnPromptArgs, int, float*)
 272	void basalt::models::inkling2::(anonymous namespace)::ctrl_down_wide_kernel<8, 16>(basalt::models::inkling2::CtrlArgs, int)
+8	void basalt::models::mistral5::(anonymous namespace)::attend_kernel<(basalt::models::mistral5::KvFmt)1, 16, true>(float const*, long, int const*, int const*, int, int, float, unsigned char const*, unsigned char const* const*, long, int, basalt::models::mistral5::(anonymous namespace)::Part*, float*, int, basalt::models::mistral5::(anonymous namespace)::KvTail)
 8	void basalt::models::mistral5::(anonymous namespace)::attend_rows_tc_kernel<(basalt::models::mistral5::KvFmt)0, 8, true, false, false>(float const*, long, int const*, int const*, int, int, float, unsigned char const*, long, float*, int)
 64	void basalt::models::mistral5::(anonymous namespace)::gdp_scan_tc_stage_a_kernel<false>(float const*, long, float const*, long, int, int, int, basalt::models::mistral5::(anonymous namespace)::PackedPre*)
 64	void basalt::models::mistral5::(anonymous namespace)::gdp_scan_tc_stage_a_kernel<true>(float const*, long, float const*, long, int, int, int, basalt::models::mistral5::(anonymous namespace)::PackedPre*)
