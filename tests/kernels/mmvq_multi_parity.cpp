@@ -490,6 +490,8 @@ int q80_mma_edges_section(cudaStream_t s) {
         {1056,   517, 0, 7, 8, "odd nb=33"},
         {1280,   517, 4, 7, 8, "4B-aligned w"},
         {2048, 65553, 0, 4, 8, "head >=65536"},
+        {8224,   517, 0, 7, 8, "long odd nb"},
+        {16416,  517, 4, 7, 8, "long 4B w"},
     };
     int bad = 0;
     std::mt19937 rng(9001u);
@@ -585,6 +587,46 @@ void bench_q80(cudaStream_t s) {
     cudaEventDestroy(e1);
 }
 
+// A decode window's Q8_0 projections and heads: us per call by columns, the weights cycled past L2.
+void bench_q80_columns(cudaStream_t s) {
+    namespace k = basalt::kernels;
+    const Q80Geom geoms[] = {{2688, 512}, {2688, 2688}, {2688, 8192}, {8192, 2688}, {4096, 2688}, {2688, 12288}, {4096, 4096},
+                             {4096, 16384}, {16384, 4096}, {5120, 5120}, {2688, 65536}, {2688, 131072}, {4096, 131072}};
+    std::printf("\n=== --bench: Q8_0 by columns, us per call (T = 1, 4..8) ===\n");
+    cudaEvent_t e0, e1;
+    cudaEventCreate(&e0);
+    cudaEventCreate(&e1);
+    for (const Q80Geom& g : geoms) {
+        const std::size_t wbytes = k::native_mmvq_weight_bytes(8, g.n_in, g.n_out);
+        const std::size_t stride = (wbytes + 255) / 256 * 256;
+        const int copies = std::max<int>(2, (int) ((512u << 20) / stride));
+        uint8_t *dw = nullptr, *dq = nullptr;
+        float *dx = nullptr, *dy = nullptr;
+        if (!ck(cudaMalloc(&dw, stride * copies), "malloc") || !ck(cudaMalloc(&dq, k::native_q8_1_bytes(g.n_in, 8)), "malloc") ||
+            !ck(cudaMalloc(&dx, (std::size_t) g.n_in * 32), "malloc") || !ck(cudaMalloc(&dy, (std::size_t) g.n_out * 32), "malloc"))
+            return;
+        cudaMemset(dw, 0x11, stride * copies);
+        cudaMemset(dx, 0, (std::size_t) g.n_in * 32);
+        k::quantize_q8_1_rows(dx, 8, g.n_in, dq, s);
+        std::printf("%5d -> %6d:", g.n_in, g.n_out);
+        for (int T : {1, 4, 5, 6, 7, 8}) {
+            const int N = std::max(copies * 4, 64);
+            for (int r = 0; r < copies; ++r) k::native_mmvq(8, dw + stride * r, dq, dy, g.n_in, g.n_out, T, s);
+            cudaEventRecord(e0, s);
+            for (int r = 0; r < N; ++r) k::native_mmvq(8, dw + stride * (r % copies), dq, dy, g.n_in, g.n_out, T, s);
+            cudaEventRecord(e1, s);
+            cudaEventSynchronize(e1);
+            float ms = 0;
+            cudaEventElapsedTime(&ms, e0, e1);
+            std::printf("  T%d %7.2f", T, 1000.0 * ms / N);
+        }
+        std::printf("  (%.1f MB)\n", wbytes / 1e6);
+        cudaFree(dw); cudaFree(dq); cudaFree(dx); cudaFree(dy);
+    }
+    cudaEventDestroy(e0);
+    cudaEventDestroy(e1);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -596,7 +638,7 @@ int main(int argc, char** argv) {
     Totals t;
     const int bad = sweep(s, t);
     const int bad_q80 = q80_section(s) + q80_segments_section(s) + q80_heads_section(s) + q80_mma_edges_section(s);
-    if (do_bench) { bench_k45(s); bench_q80(s); }
+    if (do_bench) { bench_k45(s); bench_q80(s); bench_q80_columns(s); }
 
     std::printf("\n%lld outputs compared, %lld differ bitwise, %lld non-finite\n", t.checked, t.diff, t.nonfinite);
     if (t.nonfinite != 0) {

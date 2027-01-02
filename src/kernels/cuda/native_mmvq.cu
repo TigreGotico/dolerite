@@ -436,7 +436,7 @@ void native_q8_0_mmvq_segments(const void* weights, const Q80Segments& seg, int 
         validate_pointer(seg.x[i]);
         validate_pointer(seg.y[i]);
         if (seg.n_out[i] <= 0) basalt::throw_invalid("native MMVQ requires n_out > 0");
-        const bool m = ncols >= 4 && mmvq_mma_sms() != 0 && ncols >= (seg.n_out[i] >= 65536 ? 4 : 7);
+        const bool m = q80_mma_takes(n_in, seg.n_out[i], ncols);
         if (i == 0) mma = m;
         else if (m != mma) return separate();
     }

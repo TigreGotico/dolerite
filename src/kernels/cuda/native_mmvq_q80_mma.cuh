@@ -240,11 +240,19 @@ int mmvq_mma_sms() {
     return v > 0 ? v : 0;
 }
 
+// Whether a Q8_0 product runs on the int8 tensor cores.  A head-sized product (many blocks of 16 rows) from 4 columns,
+// others from 7 (narrow dense products lose at 4-6 columns, where 16-row blocks at two a SM hide less latency).  A card
+// with many SMs keeps the per-column kernel ahead at every width for rows of up to 8192 inputs, so only longer rows, from
+// 7 columns, take the tensor cores there.
+bool q80_mma_takes(int n_in, int n_out, int ncols) {
+    const int sms = mmvq_mma_sms();
+    if (sms >= 170) return n_in > 8192 && ncols >= 7;
+    return sms > 0 && ncols >= (n_out >= 65536 ? 4 : 7);
+}
+
 template<typename F>
 bool launch_q80_mma(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, cudaStream_t s) {
-    // a head-sized product (many blocks of 16 rows) from 4 columns, others from 7 (narrow dense products lose at 4-6
-    // columns, where 16-row blocks at two a SM hide less latency)
-    if (mmvq_mma_sms() == 0 || ncols < (n_out >= 65536 ? 4 : 7)) return false;
+    if (!q80_mma_takes(n_in, n_out, ncols)) return false;
     launch_pdl(native_q80_mma_kernel, dim3(unsigned((n_out + 15) / 16)), dim3(256), 0, s,
                static_cast<const Q80Block*>(weights), static_cast<const Q81Block*>(x_q8_1), y, n_in, n_out, ncols);
     return true;
