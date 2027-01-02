@@ -29,7 +29,7 @@ def bits(types: str) -> str:
 
 def measured(row: dict, key: str, field: str, fmt: str) -> str:
     m = row.get(key)
-    if m is None:
+    if m is None or field not in m:
         return ""
     engine = f" ({m['engine']})" if m["engine"] == "llama.cpp" else ""
     return format(m[field], fmt) + engine

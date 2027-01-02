@@ -26,7 +26,7 @@ Super VL (its checkpoint's `language_model.` tensors; the vision encoder is not 
 
 | File | Experts (bits per weight) | Other weights | Size | Write, tokens/s | Read, tokens/s | Use it when |
 | --- | --- | --- | --- | --- | --- | --- |
-| [Nemotron-Labs-Cascade-3-30B-A3B-NVFP4.basalt](https://huggingface.co/ojas-consulting/Nemotron-Labs-Cascade-3-30B-A3B-NVFP4-Basalt) | NVFP4 (4.5) | Q8_0 (8.5) | 20.0 GB | 288 | 5,379 | You want the one ready pack, made by ojas-consulting. Tool calls are unreliable (its maker). |
+| [Nemotron-Labs-Cascade-3-30B-A3B-NVFP4.basalt](https://huggingface.co/ojas-consulting/Nemotron-Labs-Cascade-3-30B-A3B-NVFP4-Basalt) | NVFP4 (4.5) | Q8_0 (8.5) | 20.0 GB | 317 | 14,737 | You want the one ready pack, made by ojas-consulting. Tool calls are unreliable (its maker). The speeds are the mean of two runs without a drafter. |
 | Nemotron 3 Super or Nano pack, [built from NVIDIA's release](#pack) | NVFP4 (4.5) | Q8_0 (8.5) / BF16 (16) | not recorded | not measured | not measured | You want another Nemotron 3 model. |
 | IQ4_XS GGUF | IQ4_XS (4.25) / IQ4_NL (4.5) | not recorded | not recorded | not measured | not measured | converts, not run |
 
@@ -61,6 +61,9 @@ Dolerite with its [DFlash 2 drafter](#drafter) and without it (`--spec 0`), at c
 | English prose | 353 | 357 |
 | Portuguese prose | 353 | 315 |
 <!-- nemotron-speed:end -->
+
+The Write and Read columns of the file table come from another method, given in [Benchmarks](../benchmarks.md). Do not
+compare them with the two tables here.
 
 llama.cpp runs without a drafter. Its "Q8_0 with Q4_0 experts" file has the bit widths of the Dolerite file. It is made
 from the Q4_0 file, so only its speed means something. Its Q4_0 file has fewer bits.

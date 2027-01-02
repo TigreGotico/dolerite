@@ -31,6 +31,18 @@ def test_nemotron_speed_follows_its_result_file():
     assert nemotron_speed_table.stale() == []
 
 
+def test_file_tables_give_the_speeds_of_the_result_file():
+    speeds = {r["model"]: r["dolerite"] for r in json.loads(speed_table.RESULT.read_text(encoding="utf-8"))["rows"]}
+    guides = json.loads(model_files_table.DATA.read_text(encoding="utf-8"))
+    for guide, file, model in (
+            ("nemotron-3", "Nemotron-Labs-Cascade-3-30B-A3B-NVFP4.basalt", "Nemotron Cascade 3 30B"),
+            ("step-3-7-flash", "Step-3.7-Flash-UD-IQ3_XXS.basalt", "Step 3.7 Flash"),
+            ("xing41", "IQ2_XS GGUF", "Xing4.1 Flash 285B"),
+            ("ling-3-3-flash", "IQ3_M GGUF", "Ling 3.3 Flash 560B")):
+        row = next(r for r in guides[guide]["rows"] if r["file"] == file)
+        assert (row["speed"]["write"], row["speed"]["read"]) == (speeds[model]["write"], speeds[model]["read"])
+
+
 def test_file_tables_follow_files_json():
     assert model_files_table.stale() == []
     for guide in json.loads(model_files_table.DATA.read_text(encoding="utf-8")).values():
