@@ -2,7 +2,7 @@
 <!-- agent-hint
 covers: how to pack and run Nemotron 3
 source: src/models/nemotronh, tools/convert/checkpoint_nemotronh.py
-generated: no
+generated: the long-chat table, by docs/img/speed_table.py; the file table, by tools/model_files_table.py
 verify: python3 tools/check_docs.py docs/models/nemotron-3.md
 see: ../precision/nemotron-3.md
 -->
